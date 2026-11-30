@@ -781,4 +781,21 @@ html[data-theme="dark"] .sidebar-toggle { color: #f1f5f9; }
 html[data-theme="dark"] :is(.welcome-panel,.summary-card,.pending-item) { background: #223b53; border-color: #3d5870; box-shadow: none; }
 html[data-theme="dark"] :is(.welcome-panel h2,.summary-heading h3,.pending-heading h3,.summary-card-content strong) { color: #f1f5f9; }
 html[data-theme="dark"] :is(.welcome-panel p,.summary-heading p,.pending-heading p,.summary-card-content small,.pending-item > span:nth-child(2),.pending-item small) { color: #b8cadb; }
+
+/* El panel usa la misma escala operativa que los módulos internos. */
+.welcome-panel { min-height: 104px; padding: 16px 20px; }
+.welcome-panel h2 { font-size: clamp(24px, 2vw, 28px); }
+.welcome-panel p { font-size: 13px; }
+.welcome-logo { width: min(132px, 16vw); max-height: 64px; }
+.dashboard-summary { margin-top: 16px; }
+.summary-grid { gap: 12px; margin-top: 12px; }
+.summary-card { min-height: 70px; padding: 11px 12px; gap: 11px; }
+.summary-card-content strong { font-size: 15px; }
+.summary-card-content small { font-size: 12px; line-height: 1.35; }
+
+.dashboard-page { font-size: var(--s007-font-body); }
+.welcome-panel { min-height: 92px; padding: 14px 16px; border-radius: var(--s007-radius); }
+.welcome-label { font-size: var(--s007-font-muted); }.welcome-panel h2 { font-size: 20px; font-weight: 600; }.welcome-panel p { font-size: var(--s007-font-table); }
+.summary-heading h3 { font-size: var(--s007-font-section); font-weight: 600; }.summary-heading p { font-size: var(--s007-font-muted); }
+.summary-grid { gap: 10px; }.summary-card { min-height: 62px; padding: 10px; border-radius: var(--s007-radius); }.summary-card-icon { width: 32px; height: 32px; }.summary-card-content strong { font-size: var(--s007-font-card); font-weight: 600; }.summary-card-content small { font-size: var(--s007-font-muted); }
 html[data-theme="dark"] :is(.summary-card-icon,.pending-icon,.user-avatar) { background: #29445e; }

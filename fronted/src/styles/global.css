@@ -11,6 +11,16 @@
 }
 
 html {
+  --s007-font-main: 20px;
+  --s007-font-section: 16px;
+  --s007-font-card: 14px;
+  --s007-font-body: 13px;
+  --s007-font-table: 12px;
+  --s007-font-muted: 11px;
+  --s007-font-nav: 12px;
+  --s007-control-height: 36px;
+  --s007-space: 10px;
+  --s007-radius: 8px;
   --s007-page: #f5f8fb;
   --s007-surface: #ffffff;
   --s007-surface-raised: #fbfdff;
@@ -48,7 +58,8 @@ body {
   font-family: "Manrope", "Segoe UI", Arial, sans-serif;
   background: var(--s007-page);
   color: var(--s007-text);
-  font-size: 14px;
+  font-size: var(--s007-font-body);
+  font-weight: 400;
   line-height: 1.5;
   overflow-x: hidden;
 }
@@ -122,7 +133,68 @@ html[data-theme="dark"] .module-workspace__content :is([class*="secondary"],[cla
 /* Densidad compartida: conserva una tipografía legible a 100 % sin forzar
    alturas o anchos que expulsen acciones fuera del área operativa. */
 .module-workspace__content :is(input, select, button):not(.theme-toggle) {
-  min-height: 38px;
+  min-height: var(--s007-control-height);
+}
+
+.s007-filters { display:flex; flex-wrap:wrap; align-items:end; gap:var(--s007-space); margin-bottom:var(--s007-space); padding:10px; border:1px solid var(--s007-border); border-radius:var(--s007-radius); background:var(--s007-surface); }
+.s007-filters label { display:grid; gap:4px; color:var(--s007-muted); font-size:var(--s007-font-muted); font-weight:700; }
+.s007-filters :is(input,select,button) { min-height:var(--s007-control-height); padding:0 10px; border:1px solid var(--s007-border); border-radius:var(--s007-radius); background:var(--s007-control); color:var(--s007-text); font-size:var(--s007-font-table); }
+.s007-table-wrap { max-width:100%; overflow:auto; border:1px solid var(--s007-border); border-radius:var(--s007-radius); background:var(--s007-surface); }
+.s007-table-wrap table { width:100%; min-width:900px; border-collapse:collapse; font-size:var(--s007-font-table); }
+.s007-table-wrap th { position:sticky; top:0; z-index:1; padding:8px 10px; background:var(--s007-surface-raised); color:var(--s007-muted); font-size:var(--s007-font-table); text-align:left; }
+.s007-table-wrap td { padding:8px 10px; border-top:1px solid var(--s007-border); color:var(--s007-text); vertical-align:middle; }
+.s007-pagination { display:flex; align-items:center; justify-content:flex-end; gap:8px; margin-top:12px; font-size:var(--s007-font-muted); }
+.s007-pagination button { min-height:34px; padding:0 10px; border:1px solid var(--s007-border); border-radius:7px; background:var(--s007-surface); color:var(--s007-heading); font-size:var(--s007-font-table); }
+
+/* Estándar de los módulos autenticados. Los nombres locales permanecen para
+   no alterar la lógica, pero comparten escala, espaciado y superficies. */
+.module-workspace__content :is(.users-content,.patients-content,.clinical-histories-content,.clinical-history-content,.inventory-content,.reports-card,.dispensation-documents,.inventory-adjustments,.inventory-transfers,.inventory-expirations,.warehouse-admin) {
+  font-size: var(--s007-font-body);
+}
+.module-workspace__content :is(.users-content,.patients-content,.clinical-histories-search-section,.clinical-history-card,.inventory-content,.reports-card,.dispensation-documents,.inventory-adjustments,.inventory-transfers,.inventory-expirations,.warehouse-form) {
+  border-radius: var(--s007-radius);
+}
+.module-workspace__content :is(h1,.users-toolbar h2,.patients-toolbar h2,.clinical-histories-search-heading h2,.clinical-history-title,.inventory-toolbar h2,.reports-card__heading h2) {
+  font-size: var(--s007-font-main);
+  font-weight: 600;
+}
+.module-workspace__content :is(h2,h3,h4) { font-weight: 600; }
+.module-workspace__content :is(input,select,textarea,button):not(.theme-toggle) { font-size: var(--s007-font-table); }
+.module-workspace__content :is(label,.form-label,[class*="label"]) { font-size: var(--s007-font-table); font-weight: 500; }
+.module-workspace__content :is(table,table td,table th) { font-size: var(--s007-font-table); }
+.module-workspace__content table :is(th,td) { padding-top: 8px; padding-bottom: 8px; }
+.module-workspace__content :is(small,[class*="muted"],[class*="description"],[class*="subtitle"]) { font-size: var(--s007-font-muted); }
+.module-workspace__content :is([class*="badge"],[class*="status"],[class*="tag"]) { font-size: var(--s007-font-muted); }
+.module-workspace__content :is(button,[role="button"],[class*="action"]) { font-weight: 500; }
+
+/* Los estilos locales se cargan junto con cada pantalla. Esta base fija la
+   escala administrativa sin cambiar el comportamiento de los componentes. */
+.module-workspace__content :is(input, select, textarea, button):not(.theme-toggle) { font-size: var(--s007-font-table) !important; }
+.module-workspace__content :is(table, table th, table td) { font-size: var(--s007-font-table) !important; }
+.module-workspace__content :is(label, .form-label, [class*="label"]) { font-size: var(--s007-font-table) !important; }
+.module-workspace__content :is(small, [class*="muted"], [class*="description"], [class*="subtitle"], [class*="status"], [class*="badge"]) { font-size: var(--s007-font-muted) !important; }
+.module-workspace__content h3 { font-size: var(--s007-font-section); font-weight: 600; }
+.module-workspace__content h4 { font-size: var(--s007-font-card); font-weight: 600; }
+
+.s007-ellipsis { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.s007-nowrap { white-space: nowrap; }
+
+/* Estados semánticos reutilizables para pantallas operativas y modales. */
+.s007-status--success { color:#176443; background:#dcf5e8; }
+.s007-status--warning { color:#6a4e00; background:#fff0b8; }
+.s007-status--danger { color:#7a1f2a; background:#f9dfe3; }
+.s007-status--info { color:#07556a; background:#d8f1f4; }
+.s007-status--neutral { color:#435463; background:#e6ebef; }
+html[data-theme="dark"] .s007-status--success { color:#c7f7da; background:#22553d; }
+html[data-theme="dark"] .s007-status--warning { color:#fff0ae; background:#635113; }
+html[data-theme="dark"] .s007-status--danger { color:#ffd8dd; background:#692b37; }
+html[data-theme="dark"] .s007-status--info { color:#c7f3f6; background:#1c5966; }
+html[data-theme="dark"] .s007-status--neutral { color:#d7e2e9; background:#405668; }
+
+html[data-theme="dark"] .module-workspace__content [role="dialog"] {
+  background:var(--s007-surface);
+  color:var(--s007-text);
+  border:1px solid var(--s007-border);
 }
 
 @media (max-width: 760px) {

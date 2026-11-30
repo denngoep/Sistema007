@@ -18,3 +18,12 @@
 
 /* Reportes compactos y legibles dentro del encabezado global. */
 .reports-content { max-width: none; margin: 16px auto; padding: 0; }.reports-card { padding: 20px; }.reports-card__heading p { color: #526f85; font-size: 13px; }.reports-filters { margin-top: 16px; }.reports-filters label { font-size: 13px; }.reports-filters input,.reports-filters select,.reports-primary,.reports-secondary { font-size: 14px; }.reports-summary { margin: 16px 0; }.reports-summary div { position: relative; min-height: 84px; padding: 14px 16px; background: #fff; }.reports-summary div::before { content: ""; display: block; width: 28px; height: 3px; margin-bottom: 7px; border-radius: 6px; background: #062b55; }.reports-summary div:nth-child(2)::before { background: #00aebc; }.reports-summary div:nth-child(3)::before { background: #249b69; }.reports-summary span { font-size: 13px; }.reports-summary strong { font-size: 24px; }.reports-table-wrap table { font-size: 14px; }.reports-table-wrap th { font-size: 12px; }.reports-tag { font-size: 12px; white-space: nowrap; }
+
+.reports-card { padding: 16px; border-radius: var(--s007-radius); }
+.reports-card__heading h2 { font-size: var(--s007-font-main); font-weight: 600; }
+.reports-card__heading p,.reports-summary span { font-size: var(--s007-font-muted); }
+.reports-filters { gap: var(--s007-space); margin-top: 12px; }
+.reports-filters label { font-size: var(--s007-font-table); font-weight: 500; }
+.reports-filters input,.reports-filters select,.reports-primary,.reports-secondary { min-height: var(--s007-control-height); font-size: var(--s007-font-table); }
+.reports-summary { gap: 10px; margin: 12px 0; }.reports-summary div { min-height: 68px; padding: 10px 12px; border-radius: var(--s007-radius); }.reports-summary strong { font-size: var(--s007-font-section); }
+.reports-table-wrap { margin-top: 12px; border-radius: var(--s007-radius); }.reports-table-wrap th,.reports-table-wrap td { padding: 8px 10px; font-size: var(--s007-font-table); }.reports-tag { padding: 3px 6px; font-size: var(--s007-font-muted); }
