@@ -600,13 +600,7 @@ export class InventoryRepository {
         referencia: data.numeroFactura,
       },
     });
-    await this.inventoryDocuments.persistAutomaticMovementReceipt(
-      tx,
-      movimiento.id,
-      data.usuarioId,
-    );
-
-    return { ingreso, lote, existencia, acta };
+    return { ingreso, lote, existencia, acta, movimiento };
   }
 
   async registerReceipt(data: ReceiptInput) {
@@ -782,6 +776,7 @@ export class InventoryRepository {
 
       let ingresoId: number | null = null;
       let numeroIngreso: string | null = null;
+      const movimientosIngresados: number[] = [];
 
       for (const item of validados) {
         const detalle = await tx.detalleActaRecepcion.create({
@@ -816,6 +811,7 @@ export class InventoryRepository {
 
           ingresoId = stock.ingreso.id;
           numeroIngreso = stock.ingreso.numeroIngreso;
+          movimientosIngresados.push(stock.movimiento.id);
 
           detalles.push({
             productoId: item.productoId,
@@ -841,6 +837,18 @@ export class InventoryRepository {
         }
       }
 
+      // Una recepción aprobada en bloque conserva un único comprobante con
+      // exactamente los productos que ingresaron en esta operación efectiva.
+      await this.inventoryDocuments.persistAutomaticOperationReceipt(
+        tx,
+        movimientosIngresados,
+        data.usuarioId,
+      );
+      await this.inventoryDocuments.persistTechnicalReceiptRecord(
+        tx,
+        acta.id,
+        data.usuarioId,
+      );
       return {
         mensaje: 'Recepción registrada correctamente con verificación técnica',
         actaId: acta.id,
@@ -881,6 +889,7 @@ export class InventoryRepository {
         throw new BadRequestException('No hay productos para revisar');
       }
 
+      const movimientosAprobados: number[] = [];
       for (const item of data.productos) {
         const detalle = await tx.detalleActaRecepcion.findUnique({
           where: { id: item.detalleActaId },
@@ -930,7 +939,7 @@ export class InventoryRepository {
         });
 
         if (item.resultadoVerificacion === 'CONFORME') {
-          await this.addConformingStock(tx, {
+          const stock = await this.addConformingStock(tx, {
             actaId: acta.id,
             detalleId: detalle.id,
             productoId: detalle.productoId,
@@ -941,8 +950,16 @@ export class InventoryRepository {
             usuarioId: data.usuarioId,
             numeroFactura: acta.numeroFactura ?? acta.numeroActa,
           });
+          movimientosAprobados.push(stock.movimiento.id);
         }
       }
+
+      // Cada aprobación efectiva conserva exactamente sus propios movimientos.
+      await this.inventoryDocuments.persistAutomaticOperationReceipt(
+        tx,
+        movimientosAprobados,
+        data.usuarioId,
+      );
 
       const detalles = await tx.detalleActaRecepcion.findMany({
         where: { actaRecepcionId: data.actaId },
@@ -978,6 +995,11 @@ export class InventoryRepository {
         include: { ingresoInventario: true },
       });
 
+      await this.inventoryDocuments.persistTechnicalReceiptRecord(
+        tx,
+        actualizada.id,
+        data.usuarioId,
+      );
       return {
         mensaje: 'Revisión técnica registrada correctamente',
         actaId: actualizada.id,
@@ -1125,6 +1147,12 @@ export class InventoryRepository {
           fechaRevision: new Date(),
         },
       });
+
+      await this.inventoryDocuments.persistTechnicalReceiptRecord(
+        tx,
+        detalle.actaRecepcionId,
+        data.usuarioId,
+      );
 
       return {
         mensaje:
@@ -1363,14 +1391,14 @@ export class InventoryRepository {
           },
         });
 
-        await this.inventoryDocuments.persistAutomaticMovementReceipt(
-          tx,
-          movimiento.id,
-          data.usuarioId,
-        );
-
         movimientos.push(movimiento);
       }
+
+      await this.inventoryDocuments.persistAutomaticOperationReceipt(
+        tx,
+        movimientos.map((movimiento) => movimiento.id),
+        data.usuarioId,
+      );
 
       return {
         mensaje: 'Traslado múltiple registrado correctamente',
@@ -1667,12 +1695,6 @@ export class InventoryRepository {
             },
           });
 
-          await this.inventoryDocuments.persistAutomaticMovementReceipt(
-            tx,
-            movimiento.id,
-            data.usuarioId,
-          );
-
           movimientos.push(movimiento);
 
           resultados.push({
@@ -1685,6 +1707,12 @@ export class InventoryRepository {
             estado: 'AJUSTADO',
           });
         }
+
+        await this.inventoryDocuments.persistAutomaticOperationReceipt(
+          tx,
+          movimientos.map((movimiento) => movimiento.id),
+          data.usuarioId,
+        );
 
         if (data.soporte && movimientos.length > 0) {
           const documento = await tx.documentoInventario.create({

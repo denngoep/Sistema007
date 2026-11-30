@@ -45,6 +45,10 @@ import { EstadoVerificacionInvima } from '../generated/prisma/client';
 import { InventoryService } from '../services/inventory.service';
 import { InventoryDocumentsService } from '../inventory/inventory-documents.service';
 import { hasFunctionalTestAccess } from '../testing/functional-test-access.service';
+import {
+  hasAuthorizedRole,
+  type PermissionKey,
+} from '../auth/authorization.policy';
 
 type AuthenticatedRequest = {
   user?: {
@@ -77,6 +81,7 @@ export class InventoryController {
   private async requireUserWithRoles(
     req: AuthenticatedRequest,
     allowedRoles: readonly InventoryAuthorizedRole[],
+    permission: PermissionKey,
   ): Promise<number> {
     const usuarioId = req.user?.sub;
 
@@ -92,6 +97,8 @@ export class InventoryController {
         id: true,
         activo: true,
         rol: true,
+        roles: { select: { rol: true } },
+        permisos: { select: { permiso: true, permitido: true } },
       },
     });
 
@@ -102,7 +109,7 @@ export class InventoryController {
     }
 
     if (
-      !allowedRoles.some((allowedRole) => allowedRole === usuario.rol) &&
+      !hasAuthorizedRole(usuario, allowedRoles, permission) &&
       !(await hasFunctionalTestAccess(this.prisma, usuarioId))
     ) {
       throw new ForbiddenException(
@@ -128,12 +135,16 @@ export class InventoryController {
   private async requireInventoryReader(
     req: AuthenticatedRequest,
   ): Promise<number> {
-    return this.requireUserWithRoles(req, [
-      'ADMINISTRADOR',
-      'REGENTE_FARMACIA',
-      'QUIMICO_FARMACEUTICO',
-      'AUXILIAR_FARMACIA',
-    ]);
+    return this.requireUserWithRoles(
+      req,
+      [
+        'ADMINISTRADOR',
+        'REGENTE_FARMACIA',
+        'QUIMICO_FARMACEUTICO',
+        'AUXILIAR_FARMACIA',
+      ],
+      'INVENTORY_READ',
+    );
   }
 
   // Gestión administrativa y operativa de inventario. El administrador
@@ -143,11 +154,11 @@ export class InventoryController {
   private async requireAuthorizedUser(
     req: AuthenticatedRequest,
   ): Promise<number> {
-    return this.requireUserWithRoles(req, [
-      'ADMINISTRADOR',
-      'REGENTE_FARMACIA',
-      'QUIMICO_FARMACEUTICO',
-    ]);
+    return this.requireUserWithRoles(
+      req,
+      ['ADMINISTRADOR', 'REGENTE_FARMACIA', 'QUIMICO_FARMACEUTICO'],
+      'INVENTORY_MANAGE',
+    );
   }
 
   // La administración de bodegas es una función administrativa; no habilita
@@ -155,11 +166,11 @@ export class InventoryController {
   private async requireWarehouseManager(
     req: AuthenticatedRequest,
   ): Promise<number> {
-    return this.requireUserWithRoles(req, [
-      'ADMINISTRADOR',
-      'REGENTE_FARMACIA',
-      'QUIMICO_FARMACEUTICO',
-    ]);
+    return this.requireUserWithRoles(
+      req,
+      ['ADMINISTRADOR', 'REGENTE_FARMACIA', 'QUIMICO_FARMACEUTICO'],
+      'INVENTORY_MANAGE',
+    );
   }
 
   // Traslados normales:
@@ -168,12 +179,16 @@ export class InventoryController {
   private async requireNormalTransferUser(
     req: AuthenticatedRequest,
   ): Promise<number> {
-    return this.requireUserWithRoles(req, [
-      'ADMINISTRADOR',
-      'REGENTE_FARMACIA',
-      'QUIMICO_FARMACEUTICO',
-      'AUXILIAR_FARMACIA',
-    ]);
+    return this.requireUserWithRoles(
+      req,
+      [
+        'ADMINISTRADOR',
+        'REGENTE_FARMACIA',
+        'QUIMICO_FARMACEUTICO',
+        'AUXILIAR_FARMACIA',
+      ],
+      'INVENTORY_MANAGE',
+    );
   }
 
   // =====================================================
@@ -347,7 +362,11 @@ export class InventoryController {
     @UploadedFile() archivo: { buffer: Buffer; mimetype: string; size: number },
   ) {
     const usuarioId = await this.requireAuthorizedUser(req);
-    return this.documents().attachReceiptCorrectionSupport(id, usuarioId, archivo);
+    return this.documents().attachReceiptCorrectionSupport(
+      id,
+      usuarioId,
+      archivo,
+    );
   }
 
   @Get('documents/:id/download')
@@ -366,6 +385,64 @@ export class InventoryController {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Document-SHA256', document.sha256);
     res.send(document.bytes);
+  }
+
+  @Get('supports')
+  async getInventorySupports(
+    @Req() req: AuthenticatedRequest,
+    @Query('tipo') tipo?: string,
+    @Query('desde') desde?: string,
+    @Query('hasta') hasta?: string,
+    @Query('comprobante') comprobante?: string,
+    @Query('referencia') referencia?: string,
+    @Query('bodegaId') bodegaId?: string,
+    @Query('sedeId') sedeId?: string,
+    @Query('paciente') paciente?: string,
+    @Query('tipoDocumento') tipoDocumento?: string,
+    @Query('estadoDocumental') estadoDocumental?: string,
+    @Query('page') page?: string,
+    @Query('limit') limit?: string,
+  ) {
+    await this.requireInventoryReader(req);
+    const parsedBodegaId = bodegaId ? Number(bodegaId) : undefined;
+    if (
+      parsedBodegaId !== undefined &&
+      (!Number.isInteger(parsedBodegaId) || parsedBodegaId <= 0)
+    ) {
+      throw new ForbiddenException('La bodega indicada no es válida');
+    }
+    const parsedSedeId = sedeId ? Number(sedeId) : undefined;
+    const parsedPage = page ? Number(page) : 1;
+    const parsedLimit = limit ? Number(limit) : 10;
+    if (
+      parsedSedeId !== undefined &&
+      (!Number.isInteger(parsedSedeId) || parsedSedeId <= 0)
+    ) {
+      throw new ForbiddenException('La sede indicada no es válida');
+    }
+    if (
+      !Number.isInteger(parsedPage) ||
+      parsedPage < 1 ||
+      ![10, 25, 50].includes(parsedLimit)
+    ) {
+      throw new ForbiddenException(
+        'Los parámetros de paginación no son válidos',
+      );
+    }
+    return this.documents().listSupports({
+      tipo,
+      desde,
+      hasta,
+      comprobante,
+      referencia,
+      bodegaId: parsedBodegaId,
+      sedeId: parsedSedeId,
+      paciente: paciente?.trim(),
+      tipoDocumento,
+      estadoDocumental,
+      page: parsedPage,
+      limit: parsedLimit,
+    });
   }
 
   @Post('documents/maintenance/orphans')

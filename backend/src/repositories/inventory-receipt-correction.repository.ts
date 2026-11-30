@@ -12,6 +12,7 @@ import {
 } from '../generated/prisma/client';
 
 import { PrismaService } from '../prisma/prisma.service';
+import { InventoryDocumentsService } from '../inventory/inventory-documents.service';
 
 export interface CorrectInventoryReceiptDetailData {
   detalleActaId: number;
@@ -25,7 +26,10 @@ export interface CorrectInventoryReceiptDetailData {
 
 @Injectable()
 export class InventoryReceiptCorrectionRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly inventoryDocuments: InventoryDocumentsService,
+  ) {}
 
   async correctReceiptDetail(data: CorrectInventoryReceiptDetailData) {
     if (!Number.isInteger(data.detalleActaId) || data.detalleActaId <= 0) {
@@ -333,6 +337,14 @@ export class InventoryReceiptCorrectionRepository {
             referencia,
           },
         });
+
+        // La corrección efectiva conserva el acta anterior y emite una versión
+        // nueva con el estado técnico resultante, dentro de la misma operación.
+        await this.inventoryDocuments.persistTechnicalReceiptRecord(
+          tx,
+          detalle.actaRecepcionId,
+          usuario.id,
+        );
 
         return {
           mensaje: 'Los datos de recepción fueron corregidos correctamente',
