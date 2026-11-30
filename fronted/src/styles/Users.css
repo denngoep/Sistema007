@@ -93,7 +93,7 @@
 }
 
 .users-table td {
-  overflow-wrap: anywhere;
+  overflow-wrap: normal;
 }
 
 .users-table td:last-child {
@@ -214,7 +214,7 @@
 .users-table th { font-size: 12px; white-space: nowrap; }
 .users-table th:nth-child(1),.users-table td:nth-child(1) { width: 64px; white-space: nowrap; }
 .users-table th:nth-child(2),.users-table td:nth-child(2) { width: 170px; min-width: 170px; overflow-wrap: normal; word-break: normal; }
-.users-table th:nth-child(3),.users-table td:nth-child(3) { width: 230px; min-width: 230px; overflow-wrap: anywhere; }
+.users-table th:nth-child(3),.users-table td:nth-child(3) { width: 230px; min-width: 230px; max-width: 230px; overflow-wrap: normal; }
 .users-table th:nth-child(4),.users-table td:nth-child(4) { width: 150px; }
 .users-table th:nth-child(5),.users-table td:nth-child(5) { width: 175px; }
 .users-table th:nth-child(6),.users-table td:nth-child(6) { width: 92px; }
@@ -233,3 +233,30 @@ html[data-theme="dark"] .users-table th { background: var(--s007-table-header); 
 html[data-theme="dark"] .users-table td { color: var(--s007-text); border-color: var(--s007-border); }
 html[data-theme="dark"] .users-table tbody tr:hover { background: var(--s007-control); }
 html[data-theme="dark"] .action-edit:hover,html[data-theme="dark"] .action-status:hover { background: #31516d; }
+
+/* Referencia visual administrativa compartida. */
+.users-content { padding: 16px 0; }
+.users-toolbar h2 { font-size: var(--s007-font-main); font-weight: 600; }
+.users-toolbar span { font-size: var(--s007-font-muted); }
+.users-filters input,.users-filters select { min-height: var(--s007-control-height); font-size: var(--s007-font-table); }
+.users-table th,.users-table td { padding: 8px 10px; font-size: var(--s007-font-table); }
+.users-table th { font-size: var(--s007-font-table); }
+.users-actions button { min-height: 30px; padding: 5px 9px; font-size: var(--s007-font-muted); }
+.status-badge,.role-badge { padding: 4px 8px; font-size: var(--s007-font-muted); }
+
+.users-email { max-width: 230px; }
+.users-email__copy {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: copy;
+}
+.users-email__copy:hover { color: #008e99; text-decoration: underline; }
+html[data-theme="dark"] .users-email__copy { color: var(--s007-text); }

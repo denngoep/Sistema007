@@ -4,6 +4,21 @@ export const USER_ROLES = [
   "QUIMICO_FARMACEUTICO",
 ] as const;
 export type UserRole = (typeof USER_ROLES)[number];
+export type PermissionKey =
+  | "USERS_MANAGE" | "PATIENTS_READ" | "PATIENTS_MANAGE"
+  | "CLINICAL_READ" | "CLINICAL_WRITE" | "FORMULATIONS_READ"
+  | "FORMULATIONS_WRITE" | "INVENTORY_READ" | "INVENTORY_MANAGE"
+  | "DISPENSATION_READ" | "DISPENSATION_WRITE" | "REPORTS_READ";
+
+export const PERMISSION_MODULES: Record<string, { key: PermissionKey; label: string }[]> = {
+  Usuarios: [{ key: "USERS_MANAGE", label: "Administrar usuarios" }],
+  Pacientes: [{ key: "PATIENTS_READ", label: "Consultar" }, { key: "PATIENTS_MANAGE", label: "Gestionar" }],
+  "Atención clínica": [{ key: "CLINICAL_READ", label: "Consultar" }, { key: "CLINICAL_WRITE", label: "Registrar atención" }],
+  Formulación: [{ key: "FORMULATIONS_READ", label: "Consultar" }, { key: "FORMULATIONS_WRITE", label: "Formular" }],
+  Inventario: [{ key: "INVENTORY_READ", label: "Consultar" }, { key: "INVENTORY_MANAGE", label: "Gestionar operaciones" }],
+  Dispensación: [{ key: "DISPENSATION_READ", label: "Consultar" }, { key: "DISPENSATION_WRITE", label: "Registrar entrega" }],
+  Reportes: [{ key: "REPORTS_READ", label: "Consultar reportes" }],
+};
 
 export interface User {
   servicioId: number | null;
@@ -11,6 +26,9 @@ export interface User {
   servicio: Service | null;
   id: number;
   nombre: string;
+  nombreUsuario: string | null;
+  roles?: { rol: UserRole }[];
+  permisos?: { permiso: PermissionKey; permitido: boolean }[];
   correo: string;
   rol: UserRole;
   activo: boolean;
@@ -22,9 +40,12 @@ export interface User {
 export interface CreateUserRequest {
   servicioId?: number;
   nombre: string;
+  nombreUsuario?: string;
   correo: string;
   password: string;
   rol: UserRole;
+  roles?: UserRole[];
+  permisosRestringidos?: PermissionKey[];
 }
 
 export interface CreateUserResponse {
@@ -34,9 +55,12 @@ export interface CreateUserResponse {
 
 export interface UpdateUserRequest {
   nombre?: string;
+  nombreUsuario?: string;
   correo?: string;
   password?: string;
   rol?: UserRole;
+  roles?: UserRole[];
+  permisosRestringidos?: PermissionKey[];
 }
 
 export interface UpdateUserResponse {

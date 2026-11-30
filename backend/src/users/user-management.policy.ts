@@ -1,5 +1,6 @@
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { RolUsuario } from '../generated/prisma/enums';
+import { effectiveRoles } from '../auth/authorization.policy';
 
 export const SERVICE_ROLES: Record<string, readonly RolUsuario[]> = {
   ASISTENCIAL: ['MEDICO', 'ENFERMERO', 'AUXILIAR_ENFERMERIA'],
@@ -11,6 +12,8 @@ export interface ManagementActor {
   id: number;
   activo: boolean;
   rol: RolUsuario;
+  roles?: { rol: RolUsuario }[];
+  permisos?: { permiso: string; permitido: boolean }[];
   servicioId: number | null;
   esCoordinador: boolean;
   servicio: {
@@ -23,12 +26,11 @@ export interface ManagementActor {
 
 export function managementPermissions(actor: ManagementActor) {
   if (!actor.activo) throw new ForbiddenException('Usuario inactivo');
-  const isAdmin = actor.rol === 'ADMINISTRADOR';
-  const roles = isAdmin
-    ? Object.values(RolUsuario)
-    : actor.esCoordinador && actor.servicioId && actor.servicio?.activo
-      ? [...(SERVICE_ROLES[actor.servicio.codigo] ?? [])]
-      : [];
+  const actorRoles = effectiveRoles(actor);
+  const isAdmin = actorRoles.includes('ADMINISTRADOR');
+  // La coordinación organiza el servicio, pero no concede administración de
+  // cuentas, roles ni permisos; esa superficie es exclusiva del administrador.
+  const roles = isAdmin ? Object.values(RolUsuario) : [];
   return {
     canManageUsers: roles.length > 0,
     isAdmin,

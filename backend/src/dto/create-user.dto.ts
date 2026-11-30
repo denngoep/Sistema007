@@ -8,6 +8,7 @@ import {
   ValidateIf,
   IsString,
   Matches,
+  IsArray,
 } from 'class-validator';
 
 import { RolUsuario } from '../generated/prisma/enums';
@@ -22,6 +23,11 @@ export class CreateUserDto {
   @Matches(/\S/, { message: 'El nombre no puede estar vacío' })
   nombre!: string;
 
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsString()
+  @Matches(/^[A-Za-z0-9.]+$/)
+  nombreUsuario?: string;
+
   @IsEmail({}, { message: 'El correo no es válido' })
   correo!: string;
 
@@ -33,4 +39,14 @@ export class CreateUserDto {
   @IsNotEmpty({ message: 'El rol es obligatorio' })
   @IsEnum(RolUsuario, { message: 'El rol seleccionado no es válido' })
   rol!: RolUsuario;
+
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsArray()
+  @IsEnum(RolUsuario, { each: true })
+  roles?: RolUsuario[];
+
+  @ValidateIf((_object, value) => value !== undefined)
+  @IsArray()
+  @IsString({ each: true })
+  permisosRestringidos?: string[];
 }

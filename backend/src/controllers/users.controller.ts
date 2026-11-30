@@ -60,6 +60,8 @@ export class UsersController {
         },
         activo: true,
         rol: true,
+        roles: { select: { rol: true } },
+        permisos: { select: { permiso: true, permitido: true } },
       },
     });
 
