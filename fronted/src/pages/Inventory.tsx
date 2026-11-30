@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { ArrowLeft } from "lucide-react";
+
 import InventoryReceipts from "./InventoryReceipts";
 import InventoryTransfers from "./InventoryTransfers";
 import InventoryAdjustments from "./InventoryAdjustments";
@@ -64,7 +66,8 @@ type ModuleIcon =
   | "adjustment"
   | "expiration"
   | "products"
-  | "movements";
+  | "movements"
+  | "supports";
 
 interface InventoryModule {
   id: string;
@@ -162,6 +165,14 @@ const inventoryModules: InventoryModule[] = [
     enabled: true,
   },
   {
+    id: "supports",
+    title: "Soportes de movimientos",
+    description:
+      "Consulta, visualiza, descarga e imprime comprobantes privados.",
+    icon: "supports",
+    enabled: true,
+  },
+  {
     id: "warehouses",
     title: "Configuración de bodegas",
     description: "Registra, activa y desactiva bodegas con trazabilidad.",
@@ -216,6 +227,22 @@ const createEmptyRow = (id: number): ReceiptRow => ({
   observacionesVerificacion: "",
 });
 
+const emptyProductFilters = {
+  search: "",
+  code: "",
+  product: "",
+  type: "",
+  lot: "",
+  invima: "",
+  warehouse: "",
+  status: "",
+  stockScope: "",
+  expirationFrom: "",
+  expirationTo: "",
+};
+
+type ProductFilters = typeof emptyProductFilters;
+
 const todayColombia = () => {
   const parts = new Intl.DateTimeFormat("en-US", {
     timeZone: "America/Bogota",
@@ -247,6 +274,13 @@ const formatMoney = (amount: number) =>
 
 const isMedicalDevice = (product: InventoryProduct) =>
   product.tipo === "DISPOSITIVO_MEDICO";
+
+const normalizeSearch = (value: unknown) =>
+  String(value ?? "")
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
 
 function InventoryIcon({
   name,
@@ -297,6 +331,12 @@ function InventoryIcon({
         <path d="M12 7v5l3 2" />
       </>
     ),
+    supports: (
+      <>
+        <rect x="5" y="3" width="14" height="18" rx="2" />
+        <path d="M8 8h8M8 12h8M8 16h5" />
+      </>
+    ),
   };
 
   return (
@@ -332,9 +372,12 @@ const modalPanelStyle = {
   maxWidth: "720px",
   maxHeight: "90vh",
   overflowY: "auto",
-  background: "#ffffff",
-  borderRadius: "16px",
-  padding: "28px",
+  background: "var(--s007-surface)",
+  color: "var(--s007-text)",
+  border: "1px solid var(--s007-border)",
+  borderRadius: "8px",
+  padding: "20px",
+  boxSizing: "border-box",
   boxShadow: "0 20px 60px rgba(0,0,0,0.25)",
 } as const;
 
@@ -366,8 +409,11 @@ const MODULES_BY_ROLE: Record<InventoryUserRole, ReadonlySet<string>> = {
 function getInventoryUserRole(): InventoryUserRole | null {
   try {
     const savedUser = localStorage.getItem("user");
+
     if (!savedUser) return null;
+
     const role: unknown = JSON.parse(savedUser)?.rol;
+
     if (
       role === "ADMINISTRADOR" ||
       role === "REGENTE_FARMACIA" ||
@@ -379,6 +425,7 @@ function getInventoryUserRole(): InventoryUserRole | null {
   } catch {
     return null;
   }
+
   return null;
 }
 
@@ -387,32 +434,67 @@ function Inventory() {
   const [searchParams, setSearchParams] = useSearchParams();
   const userRole = getInventoryUserRole();
   const functionalTestAccess = useFunctionalTestAccess();
+
   const canManageInventory =
-    functionalTestAccess || (userRole !== null && MANAGEMENT_ROLES.includes(userRole));
+    functionalTestAccess ||
+    (userRole !== null && MANAGEMENT_ROLES.includes(userRole));
+
   const canManageWarehouses =
     functionalTestAccess ||
     userRole === "ADMINISTRADOR" ||
     (userRole !== null && MANAGEMENT_ROLES.includes(userRole));
+
   const allowedModules = functionalTestAccess
     ? new Set(inventoryModules.map((module) => module.id))
     : userRole
-    ? MODULES_BY_ROLE[userRole]
-    : new Set<string>();
+      ? MODULES_BY_ROLE[userRole]
+      : new Set<string>();
+
   const visibleModules = inventoryModules.filter((module) =>
     allowedModules.has(module.id),
   );
+
   const nextRowId = useRef(2);
 
   const requestedSection = sectionFromUrl(searchParams.get("section"));
+
   const sectionAllowed =
     requestedSection === "home" ||
-    (requestedSection === "entry" && (canManageInventory || userRole === "ADMINISTRADOR")) ||
+    (requestedSection === "entry" &&
+      (canManageInventory || userRole === "ADMINISTRADOR")) ||
     (requestedSection !== "entry" && allowedModules.has(requestedSection));
+
   const section = sectionAllowed ? requestedSection : "home";
+
   const [products, setProducts] = useState<InventoryProduct[]>([]);
-  const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
+  // FILTROS DE PRODUCTOS Y EXISTENCIAS
+
+  const [productFilters, setProductFilters] = useState<ProductFilters>({
+    ...emptyProductFilters,
+  });
+
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
+  const [hasProductQuery, setHasProductQuery] = useState(false);
+
+  const updateProductFilter = (field: keyof ProductFilters, value: string) => {
+    setProductFilters((previous) => ({
+      ...previous,
+      [field]: value,
+    }));
+
+    setPage(1);
+    setHasProductQuery(Boolean(value));
+  };
+
+  const resetProductFilters = () => {
+    setProductFilters({ ...emptyProductFilters });
+    setPage(1);
+    setHasProductQuery(false);
+  };
 
   const [suppliers, setSuppliers] = useState<InventorySupplier[]>([]);
   const [warehouses, setWarehouses] = useState<InventoryWarehouseOption[]>([]);
@@ -438,16 +520,21 @@ function Inventory() {
   };
 
   const [supplierModalOpen, setSupplierModalOpen] = useState(false);
+
   const [supplierForm, setSupplierForm] =
     useState<CreateInventorySupplier>(emptySupplierForm);
+
   const [supplierSaving, setSupplierSaving] = useState(false);
   const [supplierError, setSupplierError] = useState("");
 
   const [productModalOpen, setProductModalOpen] = useState(false);
+
   const [newProductForm, setNewProductForm] =
     useState<NewProductForm>(emptyNewProductForm);
+
   const [productSaving, setProductSaving] = useState(false);
   const [newProductError, setNewProductError] = useState("");
+
   const [productTargetRowId, setProductTargetRowId] = useState<number | null>(
     null,
   );
@@ -458,6 +545,7 @@ function Inventory() {
 
     try {
       const data = await getInventoryProducts();
+
       setProducts(data.productos);
     } catch (err) {
       setError(
@@ -538,6 +626,8 @@ function Inventory() {
     };
   }, [section]);
 
+  // EXISTENCIAS Y DISPONIBILIDAD
+
   const rows = useMemo(() => {
     const today = todayColombia();
 
@@ -567,13 +657,34 @@ function Inventory() {
     );
   }, [products]);
 
+  // BODEGAS DISPONIBLES PARA FILTRAR
+
+  const warehouseOptions = useMemo(() => {
+    const options = new Map<number, string>();
+
+    rows.forEach(({ stock }) => {
+      options.set(
+        stock.bodegaId,
+        `${stock.bodega.nombre} - ${stock.bodega.sede.nombre}`,
+      );
+    });
+
+    return Array.from(options, ([id, name]) => ({
+      id,
+      name,
+    })).sort((a, b) => a.name.localeCompare(b.name, "es"));
+  }, [rows]);
+
+  // FILTRADO DE PRODUCTOS
+
   const filteredRows = useMemo(() => {
-    const value = search.trim().toLowerCase();
+    const matches = (value: unknown, filter: string) =>
+      normalizeSearch(value).includes(normalizeSearch(filter));
 
-    if (!value) return rows;
+    return rows.filter((row) => {
+      const { product, batch, stock, expired, available } = row;
 
-    return rows.filter(({ product, batch, stock }) =>
-      [
+      const generalMatch = [
         product.codigoInterno,
         product.codigoBarras,
         product.descripcion,
@@ -584,13 +695,96 @@ function Inventory() {
         product.claseRiesgo,
         batch.numeroLote,
         stock.bodega.nombre,
-      ].some((field) =>
-        String(field ?? "")
-          .toLowerCase()
-          .includes(value),
-      ),
-    );
-  }, [rows, search]);
+        stock.bodega.sede.nombre,
+      ].some((field) => matches(field, productFilters.search));
+
+      if (!generalMatch) return false;
+
+      if (!matches(product.codigoInterno, productFilters.code)) {
+        return false;
+      }
+
+      if (!matches(product.descripcion, productFilters.product)) {
+        return false;
+      }
+
+      if (productFilters.type && product.tipo !== productFilters.type) {
+        return false;
+      }
+
+      if (!matches(batch.numeroLote, productFilters.lot)) {
+        return false;
+      }
+
+      if (!matches(product.registroInvima, productFilters.invima)) {
+        return false;
+      }
+
+      if (
+        productFilters.warehouse &&
+        stock.bodegaId !== Number(productFilters.warehouse)
+      ) {
+        return false;
+      }
+
+      const expirationDate = batch.fechaVencimiento.slice(0, 10);
+
+      if (
+        productFilters.expirationFrom &&
+        expirationDate < productFilters.expirationFrom
+      ) {
+        return false;
+      }
+
+      if (
+        productFilters.expirationTo &&
+        expirationDate > productFilters.expirationTo
+      ) {
+        return false;
+      }
+
+      if (productFilters.status === "DISPONIBLE" && !available) {
+        return false;
+      }
+
+      if (productFilters.status === "VENCIDO" && !expired) {
+        return false;
+      }
+
+      if (productFilters.status === "NO_DISPONIBLE" && (available || expired)) {
+        return false;
+      }
+
+      if (
+        productFilters.stockScope === "NO_CONFORMES" &&
+        stock.bodega.permiteDispensacion
+      ) {
+        return false;
+      }
+
+      return true;
+    });
+  }, [rows, productFilters]);
+
+  // RESULTADOS Y PAGINACIÓN
+
+  const filteredProductCount = new Set(
+    filteredRows.map((row) => row.product.id),
+  ).size;
+
+  const filteredUnits = filteredRows.reduce(
+    (total, row) => total + row.stock.cantidad,
+    0,
+  );
+
+  const totalPages = Math.max(1, Math.ceil(filteredRows.length / limit));
+
+  const currentPage = Math.min(page, totalPages);
+
+  const pagedRows = filteredRows.slice(
+    (currentPage - 1) * limit,
+    currentPage * limit,
+  );
 
   const activeProducts = useMemo(
     () => products.filter((product) => product.estado === "ACTIVO"),
@@ -613,6 +807,22 @@ function Inventory() {
       total + (!row.stock.bodega.permiteDispensacion ? row.stock.cantidad : 0),
     0,
   );
+
+  const hasActiveProductFilters = Object.values(productFilters).some(Boolean);
+  const showProductResults = hasProductQuery || hasActiveProductFilters;
+
+  const openProducts = (status = "", stockScope = "") => {
+    setProductFilters({
+      ...emptyProductFilters,
+      ...(status ? { status } : {}),
+      ...(stockScope ? { stockScope } : {}),
+    });
+    setPage(1);
+    setHasProductQuery(true);
+    goToSection("products");
+  };
+
+  // RESUMEN DE RECEPCIÓN
 
   const validDraftRows = receiptRows.filter(
     (row) =>
@@ -773,20 +983,24 @@ function Inventory() {
     setReceiptResult(null);
   };
 
+  // NAVEGACIÓN ENTRE MÓDULOS
+
   const openModule = (module: InventoryModule) => {
     if (
       !module.enabled ||
       !visibleModules.some((item) => item.id === module.id)
-    )
+    ) {
       return;
+    }
 
     if (module.id === "products") {
+      resetProductFilters();
       goToSection("products");
-      setSearch("");
     }
 
     if (module.id === "entry") {
       if (!canManageInventory) return;
+
       resetReceipt();
       goToSection("entry");
     }
@@ -801,6 +1015,7 @@ function Inventory() {
 
     if (module.id === "adjustment") {
       if (!canManageInventory) return;
+
       goToSection("adjustment");
     }
 
@@ -810,13 +1025,20 @@ function Inventory() {
 
     if (module.id === "warehouses") {
       if (!canManageInventory) return;
+
       goToSection("warehouses");
     }
 
     if (module.id === "movements") {
       navigate("/inventory/movements");
     }
+
+    if (module.id === "supports") {
+      navigate("/inventory/supports");
+    }
   };
+
+  // REGISTRO DE PROVEEDORES
 
   const updateSupplierField = (
     field: keyof CreateInventorySupplier,
@@ -880,6 +1102,8 @@ function Inventory() {
       setSupplierSaving(false);
     }
   };
+
+  // REGISTRO DE PRODUCTOS
 
   const updateNewProductField = <K extends keyof NewProductForm>(
     field: K,
@@ -980,6 +1204,7 @@ function Inventory() {
         result.id ?? result.producto?.id ?? result.productoInventario?.id;
 
       const catalog = await getInventoryProducts();
+
       setProducts(catalog.productos);
 
       const match =
@@ -1028,6 +1253,8 @@ function Inventory() {
       setProductSaving(false);
     }
   };
+
+  // VALIDACIÓN DE RECEPCIÓN TÉCNICA
 
   const validateReceiptRows = (): InventoryReceiptItem[] | null => {
     const populated = validDraftRows;
@@ -1236,6 +1463,8 @@ function Inventory() {
     return items;
   };
 
+  // CONFIRMAR RECEPCIÓN
+
   const submitReceipt = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
@@ -1321,6 +1550,8 @@ function Inventory() {
 
   return (
     <main className="inventory-page">
+      {/* ENCABEZADO */}
+
       <header className="inventory-header">
         <div>
           <span className="inventory-section-label">
@@ -1371,51 +1602,66 @@ function Inventory() {
             section === "home" ? navigate("/dashboard") : goToSection("home")
           }
         >
+          <ArrowLeft size={16} />
+
           {section === "home" ? "Volver al panel" : "Volver a Inventario"}
         </button>
       </header>
+
+      {/* RESUMEN GENERAL */}
 
       {section === "home" && (
         <>
           <section className="inventory-overview">
             <div className="inventory-overview-heading">
               <span className="inventory-eyebrow">RESUMEN GENERAL</span>
+
               <h2>Estado del inventario</h2>
+
               <p>Información actual de los productos registrados.</p>
             </div>
 
             {error && <div className="inventory-message">{error}</div>}
 
             <div className="inventory-stats-grid">
-              <article className="inventory-stat-card">
+              <button type="button" className="inventory-stat-card" onClick={() => openProducts()}>
                 <span>Productos registrados</span>
+
                 <strong>{loading ? "—" : products.length}</strong>
+
                 <small>Medicamentos e insumos</small>
-              </article>
+              </button>
 
-              <article className="inventory-stat-card">
+              <button type="button" className="inventory-stat-card" onClick={() => openProducts()}>
                 <span>Unidades registradas</span>
+
                 <strong>{loading ? "—" : totalUnits}</strong>
+
                 <small>Existencias actuales en bodegas</small>
-              </article>
+              </button>
 
-              <article className="inventory-stat-card">
+              <button type="button" className="inventory-stat-card" onClick={() => openProducts("DISPONIBLE")}>
                 <span>Unidades disponibles</span>
-                <strong>{loading ? "—" : enabledWarehouseUnits}</strong>
-                <small>En bodegas habilitadas</small>
-              </article>
 
-              <article className="inventory-stat-card">
+                <strong>{loading ? "—" : enabledWarehouseUnits}</strong>
+
+                <small>En bodegas habilitadas</small>
+              </button>
+
+              <button type="button" className="inventory-stat-card" onClick={() => openProducts("", "NO_CONFORMES")}>
                 <span>Unidades no conformes</span>
+
                 <strong>{loading ? "—" : nonConformingUnits}</strong>
+
                 <small>En bodegas no habilitadas</small>
-              </article>
+              </button>
             </div>
           </section>
 
           <section className="inventory-operations">
             <div className="inventory-operations-heading">
               <h2>Operaciones de inventario</h2>
+
               <p>Selecciona el proceso que deseas realizar.</p>
             </div>
 
@@ -1453,6 +1699,8 @@ function Inventory() {
         </>
       )}
 
+      {/* SUBMÓDULOS */}
+
       {allowedModules.has("receipts") && section === "receipts" && (
         <InventoryReceipts />
       )}
@@ -1469,28 +1717,217 @@ function Inventory() {
         <InventoryExpirations onSuccess={loadInventory} />
       )}
 
-      {canManageWarehouses && section === "warehouses" && <InventoryWarehouses />}
+      {canManageWarehouses && section === "warehouses" && (
+        <InventoryWarehouses />
+      )}
+
+      {/* PRODUCTOS Y EXISTENCIAS */}
 
       {section === "products" && (
-        <section className="inventory-content">
+        <section className="inventory-content inventory-products-page">
           <div className="inventory-toolbar">
             <div>
               <h2>Catálogo de productos</h2>
+
               <span>{products.length} productos registrados</span>
             </div>
           </div>
 
-          <div className="inventory-search-container">
-            <label htmlFor="inventory-search">Buscar producto</label>
+          {/* FILTROS DEL CATÁLOGO */}
 
-            <input
-              id="inventory-search"
-              type="search"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              placeholder="Producto, código, lote, INVIMA o bodega"
-            />
+          <div className="inventory-products-filters s007-filters">
+            <label>
+              Búsqueda general
+              <input
+                type="search"
+                value={productFilters.search}
+                onChange={(event) =>
+                  updateProductFilter("search", event.target.value)
+                }
+                placeholder="Producto, código, lote o INVIMA"
+              />
+            </label>
+
+            <label>
+              Código interno
+              <input
+                value={productFilters.code}
+                onChange={(event) =>
+                  updateProductFilter("code", event.target.value)
+                }
+                placeholder="Código del producto"
+              />
+            </label>
+
+            <label>
+              Producto
+              <input
+                value={productFilters.product}
+                onChange={(event) =>
+                  updateProductFilter("product", event.target.value)
+                }
+                placeholder="Nombre del producto"
+              />
+            </label>
+
+            <label>
+              Tipo de producto
+              <select
+                value={productFilters.type}
+                onChange={(event) =>
+                  updateProductFilter("type", event.target.value)
+                }
+              >
+                <option value="">Todos los tipos</option>
+
+                <option value="MEDICAMENTO">Medicamento</option>
+
+                <option value="DISPOSITIVO_MEDICO">Dispositivo médico</option>
+
+                <option value="INSUMO">Insumo</option>
+              </select>
+            </label>
+
+            <label>
+              Número de lote
+              <input
+                value={productFilters.lot}
+                onChange={(event) =>
+                  updateProductFilter("lot", event.target.value)
+                }
+                placeholder="Número de lote"
+              />
+            </label>
+
+            <label>
+              Registro INVIMA
+              <input
+                value={productFilters.invima}
+                onChange={(event) =>
+                  updateProductFilter("invima", event.target.value)
+                }
+                placeholder="Registro sanitario"
+              />
+            </label>
+
+            <label>
+              Bodega
+              <select
+                value={productFilters.warehouse}
+                onChange={(event) =>
+                  updateProductFilter("warehouse", event.target.value)
+                }
+              >
+                <option value="">Todas las bodegas</option>
+
+                {warehouseOptions.map((warehouse) => (
+                  <option key={warehouse.id} value={warehouse.id}>
+                    {warehouse.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label>
+              Estado
+              <select
+                value={productFilters.status}
+                onChange={(event) =>
+                  updateProductFilter("status", event.target.value)
+                }
+              >
+                <option value="">Todos los estados</option>
+
+                <option value="DISPONIBLE">Disponible</option>
+
+                <option value="NO_DISPONIBLE">No disponible</option>
+
+                <option value="VENCIDO">Vencido</option>
+              </select>
+            </label>
+
+            <label>
+              Ubicación operativa
+              <select
+                value={productFilters.stockScope}
+                onChange={(event) =>
+                  updateProductFilter("stockScope", event.target.value)
+                }
+              >
+                <option value="">Todas las ubicaciones</option>
+                <option value="NO_CONFORMES">Productos no conformes</option>
+              </select>
+            </label>
+
+            <label>
+              Vence desde
+              <input
+                type="date"
+                value={productFilters.expirationFrom}
+                max={productFilters.expirationTo || undefined}
+                onChange={(event) =>
+                  updateProductFilter("expirationFrom", event.target.value)
+                }
+              />
+            </label>
+
+            <label>
+              Vence hasta
+              <input
+                type="date"
+                value={productFilters.expirationTo}
+                min={productFilters.expirationFrom || undefined}
+                onChange={(event) =>
+                  updateProductFilter("expirationTo", event.target.value)
+                }
+              />
+            </label>
+
+            <label>
+              Registros por página
+              <select
+                value={limit}
+                onChange={(event) => {
+                  setLimit(Number(event.target.value));
+                  setPage(1);
+                }}
+              >
+                <option value={10}>10</option>
+                <option value={25}>25</option>
+                <option value={50}>50</option>
+              </select>
+            </label>
+
+            <button
+              type="button"
+              className="inventory-products-clear"
+              onClick={resetProductFilters}
+            >
+              Limpiar filtros
+            </button>
+
+            <button type="button" className="inventory-products-clear" onClick={() => { setHasProductQuery(true); setPage(1); }}>
+              Consultar todos
+            </button>
           </div>
+
+          {/* RESULTADOS */}
+
+          {!loading && !error && showProductResults && (
+            <div className="inventory-products-results">
+              <span>
+                <strong>{filteredProductCount}</strong> productos
+              </span>
+
+              <span>
+                <strong>{filteredRows.length}</strong> registros de existencias
+              </span>
+
+              <span>
+                <strong>{filteredUnits}</strong> unidades
+              </span>
+            </div>
+          )}
 
           {loading && (
             <div className="inventory-message">Cargando inventario...</div>
@@ -1498,16 +1935,26 @@ function Inventory() {
 
           {error && <div className="inventory-message">{error}</div>}
 
-          {!loading && !error && filteredRows.length === 0 && (
+          {!loading && !error && !showProductResults && (
+            <div className="inventory-empty"><h3>Consulta bajo demanda</h3><p>Usa los filtros o pulsa «Consultar todos» para consultar productos y existencias.</p></div>
+          )}
+
+          {!loading && !error && showProductResults && filteredRows.length === 0 && (
             <div className="inventory-empty">
               <h3>No se encontraron productos</h3>
-              <p>No existen registros que coincidan con la búsqueda.</p>
+
+              <p>
+                No existen registros que coincidan con los filtros
+                seleccionados.
+              </p>
             </div>
           )}
 
-          {!loading && !error && filteredRows.length > 0 && (
-            <div className="inventory-table-container">
-              <table className="inventory-table">
+          {/* TABLA DE EXISTENCIAS */}
+
+          {!loading && !error && showProductResults && filteredRows.length > 0 && (
+            <div className="inventory-table-container s007-table-wrap">
+              <table className="inventory-table inventory-products-table">
                 <thead>
                   <tr>
                     <th>Código</th>
@@ -1524,7 +1971,7 @@ function Inventory() {
                 </thead>
 
                 <tbody>
-                  {filteredRows.map((row) => (
+                  {pagedRows.map((row) => (
                     <tr key={row.id}>
                       <td>{row.product.codigoInterno}</td>
 
@@ -1532,6 +1979,7 @@ function Inventory() {
                         <strong className="inventory-product-name">
                           {row.product.descripcion}
                         </strong>
+
                         <small>
                           {row.product.laboratorio || "Sin laboratorio"}
                         </small>
@@ -1556,7 +2004,11 @@ function Inventory() {
                       </td>
 
                       <td>{row.batch.numeroLote}</td>
-                      <td>{formatDate(row.batch.fechaVencimiento)}</td>
+
+                      <td className="s007-nowrap">
+                        {formatDate(row.batch.fechaVencimiento)}
+                      </td>
+
                       <td>{row.stock.bodega.nombre}</td>
 
                       <td>
@@ -1584,686 +2036,739 @@ function Inventory() {
               </table>
             </div>
           )}
+
+          {/* PAGINACIÓN */}
+
+          {!loading && !error && showProductResults && filteredRows.length > 0 && (
+            <div className="s007-pagination">
+              <button
+                type="button"
+                disabled={currentPage <= 1}
+                onClick={() => setPage(currentPage - 1)}
+              >
+                Anterior
+              </button>
+
+              <span>
+                Página {currentPage} de {totalPages}
+              </span>
+
+              <button
+                type="button"
+                disabled={currentPage >= totalPages}
+                onClick={() => setPage(currentPage + 1)}
+              >
+                Siguiente
+              </button>
+            </div>
+          )}
         </section>
       )}
 
-      {(canManageInventory || userRole === "ADMINISTRADOR") && section === "entry" && (
-        <section className="inventory-content inventory-entry-content">
-          <div className="inventory-toolbar inventory-entry-toolbar">
-            <div>
-              <h2>Recepción por factura</h2>
-              <span>Completa la factura y registra cada lote en una fila.</span>
-            </div>
-          </div>
+      {/* RECEPCIÓN DE PRODUCTOS */}
 
-          {catalogLoading && (
-            <div className="inventory-message">
-              Cargando proveedores y bodegas...
-            </div>
-          )}
-
-          {catalogError && (
-            <div className="inventory-receipt-error">{catalogError}</div>
-          )}
-
-          {error && <div className="inventory-receipt-error">{error}</div>}
-
-          {receiptResult && (
-            <div className="inventory-receipt-success" role="status">
-              <h3>
-                {receiptResult.numeroIngreso
-                  ? "Ingreso registrado correctamente"
-                  : "Recepción registrada correctamente"}
-              </h3>
-
-              {receiptResult.numeroIngreso ? (
-                <p>
-                  Número de ingreso:{" "}
-                  <strong>{receiptResult.numeroIngreso}</strong>
-                </p>
-              ) : (
-                <p>
-                  La recepción quedó registrada, pero no se generó un ingreso de
-                  existencias porque no hay productos conformes.
-                </p>
-              )}
-
-              <div className="inventory-receipt-success-details">
-                <span>
-                  <strong>Factura:</strong> {receiptResult.numeroFactura}
-                </span>
+      {(canManageInventory || userRole === "ADMINISTRADOR") &&
+        section === "entry" && (
+          <section className="inventory-content inventory-entry-content">
+            <div className="inventory-toolbar inventory-entry-toolbar">
+              <div>
+                <h2>Recepción por factura</h2>
 
                 <span>
-                  <strong>Proveedor:</strong> {receiptResult.proveedor}
-                </span>
-
-                <span>
-                  <strong>Bodega:</strong> {receiptResult.bodegaDestino}
-                </span>
-
-                <span>
-                  <strong>Estado:</strong> {receiptResult.estado}
-                </span>
-
-                <span>
-                  <strong>Conformes:</strong> {receiptResult.totalConformes}
-                </span>
-
-                <span>
-                  <strong>Pendientes:</strong> {receiptResult.totalPendientes}
-                </span>
-
-                <span>
-                  <strong>No conformes:</strong>{" "}
-                  {receiptResult.totalNoConformes}
+                  Completa la factura y registra cada lote en una fila.
                 </span>
               </div>
-
-              <p>
-                Solo los productos conformes se incorporan a las existencias
-                disponibles.
-              </p>
             </div>
-          )}
 
-          <form onSubmit={submitReceipt} className="inventory-entry-form">
-            <div className="inventory-entry-header">
-              <div className="inventory-entry-section-title">
-                <h3>Datos de la factura</h3>
-                <span>Información general</span>
+            {catalogLoading && (
+              <div className="inventory-message">
+                Cargando proveedores y bodegas...
               </div>
+            )}
 
-              <div className="inventory-entry-fields">
-                <div className="inventory-receipt-field">
-                  <label htmlFor="receipt-number">Número de factura</label>
+            {catalogError && (
+              <div className="inventory-receipt-error">{catalogError}</div>
+            )}
 
-                  <input
-                    id="receipt-number"
-                    type="text"
-                    value={receiptForm.numeroFactura}
-                    onChange={(event) =>
-                      updateReceiptField("numeroFactura", event.target.value)
-                    }
-                    placeholder="Ej. FAC-001"
-                    maxLength={100}
-                    required
-                  />
+            {error && <div className="inventory-receipt-error">{error}</div>}
+
+            {receiptResult && (
+              <div className="inventory-receipt-success" role="status">
+                <h3>
+                  {receiptResult.numeroIngreso
+                    ? "Ingreso registrado correctamente"
+                    : "Recepción registrada correctamente"}
+                </h3>
+
+                {receiptResult.numeroIngreso ? (
+                  <p>
+                    Número de ingreso:{" "}
+                    <strong>{receiptResult.numeroIngreso}</strong>
+                  </p>
+                ) : (
+                  <p>
+                    La recepción quedó registrada, pero no se generó un ingreso
+                    de existencias porque no hay productos conformes.
+                  </p>
+                )}
+
+                <div className="inventory-receipt-success-details">
+                  <span>
+                    <strong>Factura:</strong> {receiptResult.numeroFactura}
+                  </span>
+
+                  <span>
+                    <strong>Proveedor:</strong> {receiptResult.proveedor}
+                  </span>
+
+                  <span>
+                    <strong>Bodega:</strong> {receiptResult.bodegaDestino}
+                  </span>
+
+                  <span>
+                    <strong>Estado:</strong> {receiptResult.estado}
+                  </span>
+
+                  <span>
+                    <strong>Conformes:</strong> {receiptResult.totalConformes}
+                  </span>
+
+                  <span>
+                    <strong>Pendientes:</strong> {receiptResult.totalPendientes}
+                  </span>
+
+                  <span>
+                    <strong>No conformes:</strong>{" "}
+                    {receiptResult.totalNoConformes}
+                  </span>
                 </div>
 
-                <div className="inventory-receipt-field">
-                  <label htmlFor="receipt-date">Fecha de factura</label>
+                <p>
+                  Solo los productos conformes se incorporan a las existencias
+                  disponibles.
+                </p>
+              </div>
+            )}
 
-                  <input
-                    id="receipt-date"
-                    type="date"
-                    value={receiptForm.fechaFactura}
-                    onChange={(event) =>
-                      updateReceiptField("fechaFactura", event.target.value)
-                    }
-                    required
-                  />
+            <form onSubmit={submitReceipt} className="inventory-entry-form">
+              <div className="inventory-entry-header">
+                <div className="inventory-entry-section-title">
+                  <h3>Datos de la factura</h3>
+
+                  <span>Información general</span>
                 </div>
 
-                <div className="inventory-receipt-field">
-                  <div className="inventory-entry-label-line">
-                    <label htmlFor="receipt-supplier">Proveedor</label>
+                <div className="inventory-entry-fields">
+                  <div className="inventory-receipt-field">
+                    <label htmlFor="receipt-number">Número de factura</label>
 
-                    <button
-                      type="button"
-                      className="inventory-entry-text-action"
-                      onClick={() => {
-                        setSupplierForm(emptySupplierForm());
-                        setSupplierError("");
-                        setSupplierModalOpen(true);
-                      }}
-                    >
-                      + Nuevo
-                    </button>
+                    <input
+                      id="receipt-number"
+                      type="text"
+                      value={receiptForm.numeroFactura}
+                      onChange={(event) =>
+                        updateReceiptField("numeroFactura", event.target.value)
+                      }
+                      placeholder="Ej. FAC-001"
+                      maxLength={100}
+                      required
+                    />
                   </div>
 
-                  <select
-                    id="receipt-supplier"
-                    value={receiptForm.proveedorId}
-                    onChange={(event) =>
-                      updateReceiptField("proveedorId", event.target.value)
-                    }
-                    required
-                  >
-                    <option value="">Seleccionar proveedor</option>
+                  <div className="inventory-receipt-field">
+                    <label htmlFor="receipt-date">Fecha de factura</label>
 
-                    {suppliers.map((supplier) => (
-                      <option key={supplier.id} value={supplier.id}>
-                        {supplier.razonSocial} - {supplier.nit}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                    <input
+                      id="receipt-date"
+                      type="date"
+                      value={receiptForm.fechaFactura}
+                      onChange={(event) =>
+                        updateReceiptField("fechaFactura", event.target.value)
+                      }
+                      required
+                    />
+                  </div>
 
-                <div className="inventory-receipt-field">
-                  <label htmlFor="receipt-warehouse">Bodega de destino</label>
+                  <div className="inventory-receipt-field">
+                    <div className="inventory-entry-label-line">
+                      <label htmlFor="receipt-supplier">Proveedor</label>
 
-                  <select
-                    id="receipt-warehouse"
-                    value={receiptForm.bodegaDestinoId}
-                    onChange={(event) =>
-                      updateReceiptField("bodegaDestinoId", event.target.value)
-                    }
-                    required
-                  >
-                    <option value="">Seleccionar bodega</option>
+                      <button
+                        type="button"
+                        className="inventory-entry-text-action"
+                        onClick={() => {
+                          setSupplierForm(emptySupplierForm());
+                          setSupplierError("");
+                          setSupplierModalOpen(true);
+                        }}
+                      >
+                        + Nuevo
+                      </button>
+                    </div>
 
-                    {availableWarehouses.map((warehouse) => (
-                      <option key={warehouse.id} value={warehouse.id}>
-                        {warehouse.nombre} - {warehouse.sede.nombre}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                    <select
+                      id="receipt-supplier"
+                      value={receiptForm.proveedorId}
+                      onChange={(event) =>
+                        updateReceiptField("proveedorId", event.target.value)
+                      }
+                      required
+                    >
+                      <option value="">Seleccionar proveedor</option>
 
-                <div className="inventory-receipt-field inventory-entry-observations">
-                  <label htmlFor="receipt-observations">
-                    Observaciones generales (opcional)
-                  </label>
+                      {suppliers.map((supplier) => (
+                        <option key={supplier.id} value={supplier.id}>
+                          {supplier.razonSocial} - {supplier.nit}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
 
-                  <input
-                    id="receipt-observations"
-                    type="text"
-                    value={receiptForm.observaciones}
-                    onChange={(event) =>
-                      updateReceiptField("observaciones", event.target.value)
-                    }
-                    placeholder="Novedades generales de la factura"
-                  />
+                  <div className="inventory-receipt-field">
+                    <label htmlFor="receipt-warehouse">Bodega de destino</label>
+
+                    <select
+                      id="receipt-warehouse"
+                      value={receiptForm.bodegaDestinoId}
+                      onChange={(event) =>
+                        updateReceiptField(
+                          "bodegaDestinoId",
+                          event.target.value,
+                        )
+                      }
+                      required
+                    >
+                      <option value="">Seleccionar bodega</option>
+
+                      {availableWarehouses.map((warehouse) => (
+                        <option key={warehouse.id} value={warehouse.id}>
+                          {warehouse.nombre} - {warehouse.sede.nombre}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="inventory-receipt-field inventory-entry-observations">
+                    <label htmlFor="receipt-observations">
+                      Observaciones generales (opcional)
+                    </label>
+
+                    <input
+                      id="receipt-observations"
+                      type="text"
+                      value={receiptForm.observaciones}
+                      onChange={(event) =>
+                        updateReceiptField("observaciones", event.target.value)
+                      }
+                      placeholder="Novedades generales de la factura"
+                    />
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <div className="inventory-entry-detail">
-              <div className="inventory-entry-detail-heading">
-                <div>
-                  <h3>Detalle de recepción</h3>
-                  <p>
-                    Escribe el código o selecciona el producto. Registra cada
-                    lote en su propia fila.
-                  </p>
+              {/* DETALLE DE RECEPCIÓN */}
+
+              <div className="inventory-entry-detail">
+                <div className="inventory-entry-detail-heading">
+                  <div>
+                    <h3>Detalle de recepción</h3>
+
+                    <p>
+                      Escribe el código o selecciona el producto. Registra cada
+                      lote en su propia fila.
+                    </p>
+                  </div>
+
+                  <button
+                    type="button"
+                    className="inventory-receipt-add"
+                    onClick={addRow}
+                    disabled={saving}
+                  >
+                    + Agregar fila
+                  </button>
                 </div>
 
-                <button
-                  type="button"
-                  className="inventory-receipt-add"
-                  onClick={addRow}
-                  disabled={saving}
-                >
-                  + Agregar fila
-                </button>
-              </div>
+                <div className="inventory-entry-table-scroll">
+                  <table className="inventory-entry-table">
+                    <thead>
+                      <tr>
+                        <th>Código</th>
+                        <th>Producto</th>
+                        <th>Lote</th>
+                        <th>Vencimiento</th>
+                        <th>Cantidad</th>
+                        <th>Costo unit.</th>
+                        <th>Número INVIMA</th>
+                        <th>Estado INVIMA</th>
+                        <th>Clase de riesgo</th>
+                        <th>Temp. °C</th>
+                        <th>Humedad %</th>
+                        <th>Verificación</th>
+                        <th>Observaciones</th>
+                        <th>Acción</th>
+                      </tr>
+                    </thead>
 
-              <div className="inventory-entry-table-scroll">
-                <table className="inventory-entry-table">
-                  <thead>
-                    <tr>
-                      <th>Código</th>
-                      <th>Producto</th>
-                      <th>Lote</th>
-                      <th>Vencimiento</th>
-                      <th>Cantidad</th>
-                      <th>Costo unit.</th>
-                      <th>Número INVIMA</th>
-                      <th>Estado INVIMA</th>
-                      <th>Clase de riesgo</th>
-                      <th>Temp. °C</th>
-                      <th>Humedad %</th>
-                      <th>Verificación</th>
-                      <th>Observaciones</th>
-                      <th>Acción</th>
-                    </tr>
-                  </thead>
+                    <tbody>
+                      {receiptRows.map((row, index) => {
+                        const selectedProduct = activeProducts.find(
+                          (product) => product.id === Number(row.productoId),
+                        );
 
-                  <tbody>
-                    {receiptRows.map((row, index) => {
-                      const selectedProduct = activeProducts.find(
-                        (product) => product.id === Number(row.productoId),
-                      );
+                        const suggestions =
+                          row.codigo.trim() && !selectedProduct
+                            ? activeProducts
+                                .filter((product) =>
+                                  [
+                                    product.codigoInterno,
+                                    product.codigoBarras,
+                                    product.descripcion,
+                                    product.marca,
+                                    product.laboratorio,
+                                  ].some((value) =>
+                                    String(value ?? "")
+                                      .toLowerCase()
+                                      .includes(
+                                        row.codigo.trim().toLowerCase(),
+                                      ),
+                                  ),
+                                )
+                                .slice(0, 15)
+                            : [];
 
-                      const suggestions =
-                        row.codigo.trim() && !selectedProduct
-                          ? activeProducts
-                              .filter((product) =>
-                                [
-                                  product.codigoInterno,
-                                  product.codigoBarras,
-                                  product.descripcion,
-                                  product.marca,
-                                  product.laboratorio,
-                                ].some((value) =>
-                                  String(value ?? "")
-                                    .toLowerCase()
-                                    .includes(row.codigo.trim().toLowerCase()),
-                                ),
-                              )
-                              .slice(0, 15)
-                          : [];
+                        const existingBatch = selectedProduct?.lotes.find(
+                          (batch) =>
+                            batch.numeroLote.trim().toLowerCase() ===
+                            row.numeroLote.trim().toLowerCase(),
+                        );
 
-                      const existingBatch = selectedProduct?.lotes.find(
-                        (batch) =>
-                          batch.numeroLote.trim().toLowerCase() ===
-                          row.numeroLote.trim().toLowerCase(),
-                      );
+                        const medicalDevice = selectedProduct
+                          ? isMedicalDevice(selectedProduct)
+                          : false;
 
-                      const medicalDevice = selectedProduct
-                        ? isMedicalDevice(selectedProduct)
-                        : false;
+                        const invimaNumber = selectedProduct
+                          ? selectedProduct.registroInvima?.trim() ||
+                            "Sin registrar"
+                          : "";
 
-                      const invimaNumber = selectedProduct
-                        ? selectedProduct.registroInvima?.trim() ||
-                          "Sin registrar"
-                        : "";
-
-                      return (
-                        <tr key={row.id}>
-                          <td>
-                            <input
-                              className="inventory-entry-code"
-                              aria-label={`Código fila ${index + 1}`}
-                              value={row.codigo}
-                              onChange={(event) =>
-                                changeRowCode(row.id, event.target.value)
-                              }
-                              placeholder="Código"
-                              list={`product-codes-${row.id}`}
-                              autoComplete="off"
-                            />
-
-                            <datalist id={`product-codes-${row.id}`}>
-                              {activeProducts.map((product) => (
-                                <option
-                                  key={product.id}
-                                  value={String(product.codigoInterno)}
-                                >
-                                  {product.descripcion}
-                                </option>
-                              ))}
-                            </datalist>
-                          </td>
-
-                          <td>
-                            <div className="inventory-entry-product-cell">
-                              <select
-                                aria-label={`Producto fila ${index + 1}`}
-                                value={row.productoId}
+                        return (
+                          <tr key={row.id}>
+                            <td>
+                              <input
+                                className="inventory-entry-code"
+                                aria-label={`Código fila ${index + 1}`}
+                                value={row.codigo}
                                 onChange={(event) =>
-                                  chooseRowProduct(row.id, event.target.value)
+                                  changeRowCode(row.id, event.target.value)
                                 }
-                              >
-                                <option value="">Seleccionar producto</option>
+                                placeholder="Código"
+                                list={`product-codes-${row.id}`}
+                                autoComplete="off"
+                              />
+
+                              <datalist id={`product-codes-${row.id}`}>
+                                {activeProducts.map((product) => (
+                                  <option
+                                    key={product.id}
+                                    value={String(product.codigoInterno)}
+                                  >
+                                    {product.descripcion}
+                                  </option>
+                                ))}
+                              </datalist>
+                            </td>
+
+                            <td>
+                              <div className="inventory-entry-product-cell">
+                                <select
+                                  aria-label={`Producto fila ${index + 1}`}
+                                  value={row.productoId}
+                                  onChange={(event) =>
+                                    chooseRowProduct(row.id, event.target.value)
+                                  }
+                                >
+                                  <option value="">Seleccionar producto</option>
+
+                                  {selectedProduct && (
+                                    <option value={selectedProduct.id}>
+                                      {selectedProduct.descripcion}
+                                    </option>
+                                  )}
+
+                                  {(suggestions.length
+                                    ? suggestions
+                                    : !row.codigo.trim()
+                                      ? activeProducts
+                                      : []
+                                  )
+                                    .filter(
+                                      (product) =>
+                                        product.id !== selectedProduct?.id,
+                                    )
+                                    .map((product) => (
+                                      <option
+                                        key={product.id}
+                                        value={product.id}
+                                      >
+                                        {product.codigoInterno} -{" "}
+                                        {product.descripcion}
+                                      </option>
+                                    ))}
+                                </select>
+
+                                <button
+                                  type="button"
+                                  className="inventory-entry-new-product"
+                                  onClick={() => openProductModal(row.id)}
+                                  disabled={saving}
+                                  title="Registrar un producto nuevo"
+                                >
+                                  + Nuevo producto
+                                </button>
 
                                 {selectedProduct && (
-                                  <option value={selectedProduct.id}>
-                                    {selectedProduct.descripcion}
-                                  </option>
-                                )}
-
-                                {(suggestions.length
-                                  ? suggestions
-                                  : !row.codigo.trim()
-                                    ? activeProducts
-                                    : []
-                                )
-                                  .filter(
-                                    (product) =>
-                                      product.id !== selectedProduct?.id,
-                                  )
-                                  .map((product) => (
-                                    <option key={product.id} value={product.id}>
-                                      {product.codigoInterno} -{" "}
-                                      {product.descripcion}
-                                    </option>
-                                  ))}
-                              </select>
-
-                              <button
-                                type="button"
-                                className="inventory-entry-new-product"
-                                onClick={() => openProductModal(row.id)}
-                                disabled={saving}
-                                title="Registrar un producto nuevo"
-                              >
-                                + Nuevo producto
-                              </button>
-
-                              {selectedProduct && (
-                                <small
-                                  title={`Conservación: ${selectedProduct.condicionConservacion}`}
-                                >
-                                  {selectedProduct.laboratorio ||
-                                    "Sin laboratorio"}
-                                </small>
-                              )}
-
-                              {row.codigo.trim() &&
-                                !selectedProduct &&
-                                suggestions.length === 0 && (
-                                  <small className="inventory-entry-not-found">
-                                    Código no encontrado
+                                  <small
+                                    title={`Conservación: ${selectedProduct.condicionConservacion}`}
+                                  >
+                                    {selectedProduct.laboratorio ||
+                                      "Sin laboratorio"}
                                   </small>
                                 )}
-                            </div>
-                          </td>
 
-                          <td>
-                            <input
-                              className="inventory-entry-lot"
-                              aria-label={`Lote fila ${index + 1}`}
-                              value={row.numeroLote}
-                              onChange={(event) =>
-                                updateRow(
-                                  row.id,
-                                  "numeroLote",
-                                  event.target.value,
-                                )
-                              }
-                              placeholder="Lote"
-                              title={
-                                existingBatch
-                                  ? `Lote existente. Vence ${formatDate(
-                                      existingBatch.fechaVencimiento,
-                                    )}`
-                                  : ""
-                              }
-                            />
-                          </td>
+                                {row.codigo.trim() &&
+                                  !selectedProduct &&
+                                  suggestions.length === 0 && (
+                                    <small className="inventory-entry-not-found">
+                                      Código no encontrado
+                                    </small>
+                                  )}
+                              </div>
+                            </td>
 
-                          <td>
-                            <input
-                              className="inventory-entry-date"
-                              type="date"
-                              aria-label={`Vencimiento fila ${index + 1}`}
-                              value={row.fechaVencimiento}
-                              onChange={(event) =>
-                                updateRow(
-                                  row.id,
-                                  "fechaVencimiento",
-                                  event.target.value,
-                                )
-                              }
-                            />
-                          </td>
+                            <td>
+                              <input
+                                className="inventory-entry-lot"
+                                aria-label={`Lote fila ${index + 1}`}
+                                value={row.numeroLote}
+                                onChange={(event) =>
+                                  updateRow(
+                                    row.id,
+                                    "numeroLote",
+                                    event.target.value,
+                                  )
+                                }
+                                placeholder="Lote"
+                                title={
+                                  existingBatch
+                                    ? `Lote existente. Vence ${formatDate(existingBatch.fechaVencimiento)}`
+                                    : ""
+                                }
+                              />
+                            </td>
 
-                          <td>
-                            <input
-                              className="inventory-entry-small-number"
-                              type="number"
-                              min="1"
-                              step="1"
-                              aria-label={`Cantidad fila ${index + 1}`}
-                              value={row.cantidad}
-                              onChange={(event) =>
-                                updateRow(
-                                  row.id,
-                                  "cantidad",
-                                  event.target.value,
-                                )
-                              }
-                              placeholder="0"
-                            />
-                          </td>
+                            <td>
+                              <input
+                                className="inventory-entry-date"
+                                type="date"
+                                aria-label={`Vencimiento fila ${index + 1}`}
+                                value={row.fechaVencimiento}
+                                onChange={(event) =>
+                                  updateRow(
+                                    row.id,
+                                    "fechaVencimiento",
+                                    event.target.value,
+                                  )
+                                }
+                              />
+                            </td>
 
-                          <td>
-                            <input
-                              className="inventory-entry-cost"
-                              type="number"
-                              min="0"
-                              step="0.01"
-                              aria-label={`Costo unitario fila ${index + 1}`}
-                              value={row.costoUnitario}
-                              onChange={(event) =>
-                                updateRow(
-                                  row.id,
-                                  "costoUnitario",
-                                  event.target.value,
-                                )
-                              }
-                              placeholder="Opcional"
-                            />
-                          </td>
+                            <td>
+                              <input
+                                className="inventory-entry-small-number"
+                                type="number"
+                                min="1"
+                                step="1"
+                                aria-label={`Cantidad fila ${index + 1}`}
+                                value={row.cantidad}
+                                onChange={(event) =>
+                                  updateRow(
+                                    row.id,
+                                    "cantidad",
+                                    event.target.value,
+                                  )
+                                }
+                                placeholder="0"
+                              />
+                            </td>
 
-                          <td>
-                            <input
-                              type="text"
-                              readOnly
-                              aria-label={`Número INVIMA fila ${index + 1}`}
-                              value={invimaNumber}
-                              title={
-                                selectedProduct
-                                  ? invimaNumber
-                                  : "Número de registro INVIMA del producto"
-                              }
-                              style={{
-                                minWidth: "150px",
-                                width: "100%",
-                                background: "#f3f6f9",
-                                color: "#34465a",
-                                cursor: "default",
-                              }}
-                            />
-                          </td>
+                            <td>
+                              <input
+                                className="inventory-entry-cost"
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                aria-label={`Costo unitario fila ${index + 1}`}
+                                value={row.costoUnitario}
+                                onChange={(event) =>
+                                  updateRow(
+                                    row.id,
+                                    "costoUnitario",
+                                    event.target.value,
+                                  )
+                                }
+                                placeholder="Opcional"
+                              />
+                            </td>
 
-                          <td>
-                            <select
-                              className="inventory-entry-status-select"
-                              aria-label={`Estado INVIMA fila ${index + 1}`}
-                              value={row.estadoVerificacionInvima}
-                              onChange={(event) =>
-                                updateRow(
-                                  row.id,
-                                  "estadoVerificacionInvima",
-                                  event.target.value as InventoryInvimaStatus,
-                                )
-                              }
-                            >
-                              <option value="PENDIENTE">Pendiente</option>
-                              <option value="VIGENTE">Vigente</option>
-                              <option value="NO_VIGENTE">No vigente</option>
-                              <option value="NO_APLICA">No aplica</option>
-                            </select>
-                          </td>
-
-                          <td>
-                            {medicalDevice ? (
+                            <td>
                               <input
                                 type="text"
                                 readOnly
-                                aria-label={`Clase de riesgo fila ${index + 1}`}
-                                value={
-                                  selectedProduct?.claseRiesgo
-                                    ? `Clase ${selectedProduct.claseRiesgo}`
-                                    : "Sin registrar"
+                                aria-label={`Número INVIMA fila ${index + 1}`}
+                                value={invimaNumber}
+                                title={
+                                  selectedProduct
+                                    ? invimaNumber
+                                    : "Número de registro INVIMA del producto"
                                 }
                                 style={{
-                                  minWidth: "120px",
+                                  minWidth: "150px",
                                   width: "100%",
-                                  background: "#f3f6f9",
-                                  color: "#34465a",
+                                  background: "var(--s007-header)",
+                                  color: "var(--s007-text)",
+                                  fontSize: "12px",
                                   cursor: "default",
                                 }}
                               />
-                            ) : (
-                              <span
-                                style={{
-                                  display: "block",
-                                  textAlign: "center",
-                                  color: "#8793a3",
-                                  fontSize: "13px",
-                                }}
+                            </td>
+
+                            <td>
+                              <select
+                                className="inventory-entry-status-select"
+                                aria-label={`Estado INVIMA fila ${index + 1}`}
+                                value={row.estadoVerificacionInvima}
+                                onChange={(event) =>
+                                  updateRow(
+                                    row.id,
+                                    "estadoVerificacionInvima",
+                                    event.target.value as InventoryInvimaStatus,
+                                  )
+                                }
                               >
-                                {selectedProduct ? "—" : ""}
-                              </span>
-                            )}
-                          </td>
+                                <option value="PENDIENTE">Pendiente</option>
 
-                          <td>
-                            <input
-                              className="inventory-entry-measure"
-                              type="number"
-                              step="any"
-                              aria-label={`Temperatura fila ${index + 1}`}
-                              value={row.temperaturaRegistrada}
-                              onChange={(event) =>
-                                updateRow(
-                                  row.id,
-                                  "temperaturaRegistrada",
-                                  event.target.value,
-                                )
-                              }
-                              placeholder="°C"
-                            />
-                          </td>
+                                <option value="VIGENTE">Vigente</option>
 
-                          <td>
-                            <input
-                              className="inventory-entry-measure"
-                              type="number"
-                              min="0"
-                              max="100"
-                              step="any"
-                              aria-label={`Humedad fila ${index + 1}`}
-                              value={row.humedadRegistrada}
-                              onChange={(event) =>
-                                updateRow(
-                                  row.id,
-                                  "humedadRegistrada",
-                                  event.target.value,
-                                )
-                              }
-                              placeholder="%"
-                            />
-                          </td>
+                                <option value="NO_VIGENTE">No vigente</option>
 
-                          <td>
-                            <select
-                              className="inventory-entry-status-select"
-                              aria-label={`Verificación fila ${index + 1}`}
-                              value={row.resultadoVerificacion}
-                              onChange={(event) =>
-                                updateRow(
-                                  row.id,
-                                  "resultadoVerificacion",
-                                  event.target
-                                    .value as InventoryVerificationResult,
-                                )
-                              }
-                            >
-                              <option value="PENDIENTE">Pendiente</option>
-                              <option value="CONFORME">Conforme</option>
-                              <option value="NO_CONFORME">No conforme</option>
-                            </select>
-                          </td>
+                                <option value="NO_APLICA">No aplica</option>
+                              </select>
+                            </td>
 
-                          <td>
-                            <input
-                              className="inventory-entry-notes"
-                              aria-label={`Observaciones fila ${index + 1}`}
-                              value={row.observacionesVerificacion}
-                              onChange={(event) =>
-                                updateRow(
-                                  row.id,
-                                  "observacionesVerificacion",
-                                  event.target.value,
-                                )
-                              }
-                              placeholder="Opcional"
-                            />
-                          </td>
+                            <td>
+                              {medicalDevice ? (
+                                <input
+                                  type="text"
+                                  readOnly
+                                  aria-label={`Clase de riesgo fila ${index + 1}`}
+                                  value={
+                                    selectedProduct?.claseRiesgo
+                                      ? `Clase ${selectedProduct.claseRiesgo}`
+                                      : "Sin registrar"
+                                  }
+                                  style={{
+                                    minWidth: "120px",
+                                    width: "100%",
+                                    background: "var(--s007-header)",
+                                    color: "var(--s007-text)",
+                                    fontSize: "12px",
+                                    cursor: "default",
+                                  }}
+                                />
+                              ) : (
+                                <span
+                                  style={{
+                                    display: "block",
+                                    textAlign: "center",
+                                    color: "var(--s007-muted)",
+                                    fontSize: "12px",
+                                  }}
+                                >
+                                  {selectedProduct ? "—" : ""}
+                                </span>
+                              )}
+                            </td>
 
-                          <td>
-                            <button
-                              type="button"
-                              className="inventory-receipt-remove inventory-entry-remove"
-                              onClick={() => removeRow(row.id)}
-                              disabled={saving}
-                              title="Quitar fila"
-                              aria-label={`Quitar fila ${index + 1}`}
-                            >
-                              ×
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                            <td>
+                              <input
+                                className="inventory-entry-measure"
+                                type="number"
+                                step="any"
+                                aria-label={`Temperatura fila ${index + 1}`}
+                                value={row.temperaturaRegistrada}
+                                onChange={(event) =>
+                                  updateRow(
+                                    row.id,
+                                    "temperaturaRegistrada",
+                                    event.target.value,
+                                  )
+                                }
+                                placeholder="°C"
+                              />
+                            </td>
+
+                            <td>
+                              <input
+                                className="inventory-entry-measure"
+                                type="number"
+                                min="0"
+                                max="100"
+                                step="any"
+                                aria-label={`Humedad fila ${index + 1}`}
+                                value={row.humedadRegistrada}
+                                onChange={(event) =>
+                                  updateRow(
+                                    row.id,
+                                    "humedadRegistrada",
+                                    event.target.value,
+                                  )
+                                }
+                                placeholder="%"
+                              />
+                            </td>
+
+                            <td>
+                              <select
+                                className="inventory-entry-status-select"
+                                aria-label={`Verificación fila ${index + 1}`}
+                                value={row.resultadoVerificacion}
+                                onChange={(event) =>
+                                  updateRow(
+                                    row.id,
+                                    "resultadoVerificacion",
+                                    event.target
+                                      .value as InventoryVerificationResult,
+                                  )
+                                }
+                              >
+                                <option value="PENDIENTE">Pendiente</option>
+
+                                <option value="CONFORME">Conforme</option>
+
+                                <option value="NO_CONFORME">No conforme</option>
+                              </select>
+                            </td>
+
+                            <td>
+                              <input
+                                className="inventory-entry-notes"
+                                aria-label={`Observaciones fila ${index + 1}`}
+                                value={row.observacionesVerificacion}
+                                onChange={(event) =>
+                                  updateRow(
+                                    row.id,
+                                    "observacionesVerificacion",
+                                    event.target.value,
+                                  )
+                                }
+                                placeholder="Opcional"
+                              />
+                            </td>
+
+                            <td>
+                              <button
+                                type="button"
+                                className="inventory-receipt-remove inventory-entry-remove"
+                                onClick={() => removeRow(row.id)}
+                                disabled={saving}
+                                title="Quitar fila"
+                                aria-label={`Quitar fila ${index + 1}`}
+                              >
+                                ×
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="inventory-entry-table-bottom">
+                  <span>
+                    Los productos pendientes o no conformes no aumentan las
+                    existencias disponibles.
+                  </span>
+                </div>
               </div>
 
-              <div className="inventory-entry-table-bottom">
-                <span>
-                  Los productos pendientes o no conformes no aumentan las
-                  existencias disponibles.
-                </span>
+              {/* TOTALES Y CONFIRMACIÓN */}
+
+              <div className="inventory-entry-bottom">
+                <div className="inventory-entry-totals">
+                  <span>
+                    <strong>{validDraftRows.length}</strong> lotes
+                  </span>
+
+                  <span>
+                    <strong>{receiptTotalUnits}</strong> unidades
+                  </span>
+
+                  <span>
+                    <strong>{receiptConformingUnits}</strong> conformes
+                  </span>
+
+                  <span>
+                    <strong>{receiptPendingUnits}</strong> pendientes
+                  </span>
+
+                  <span>
+                    <strong>{receiptNonConformingUnits}</strong> no conformes
+                  </span>
+
+                  <span>
+                    Valor: <strong>{formatMoney(receiptTotalValue)}</strong>
+                  </span>
+                </div>
+
+                <div className="inventory-receipt-footer">
+                  <button
+                    type="button"
+                    className="inventory-receipt-cancel"
+                    onClick={resetReceipt}
+                    disabled={saving}
+                  >
+                    Limpiar
+                  </button>
+
+                  <button
+                    type="submit"
+                    className="inventory-receipt-submit"
+                    disabled={
+                      saving ||
+                      loading ||
+                      catalogLoading ||
+                      !!catalogError ||
+                      !!error ||
+                      validDraftRows.length === 0
+                    }
+                  >
+                    {saving ? "Registrando ingreso..." : "Confirmar recepción"}
+                  </button>
+                </div>
               </div>
-            </div>
 
-            <div className="inventory-entry-bottom">
-              <div className="inventory-entry-totals">
-                <span>
-                  <strong>{validDraftRows.length}</strong> lotes
-                </span>
+              {formError && (
+                <div className="inventory-receipt-error" role="alert">
+                  {formError}
+                </div>
+              )}
+            </form>
+          </section>
+        )}
 
-                <span>
-                  <strong>{receiptTotalUnits}</strong> unidades
-                </span>
-
-                <span>
-                  <strong>{receiptConformingUnits}</strong> conformes
-                </span>
-
-                <span>
-                  <strong>{receiptPendingUnits}</strong> pendientes
-                </span>
-
-                <span>
-                  <strong>{receiptNonConformingUnits}</strong> no conformes
-                </span>
-
-                <span>
-                  Valor: <strong>{formatMoney(receiptTotalValue)}</strong>
-                </span>
-              </div>
-
-              <div className="inventory-receipt-footer">
-                <button
-                  type="button"
-                  className="inventory-receipt-cancel"
-                  onClick={resetReceipt}
-                  disabled={saving}
-                >
-                  Limpiar
-                </button>
-
-                <button
-                  type="submit"
-                  className="inventory-receipt-submit"
-                  disabled={
-                    saving ||
-                    loading ||
-                    catalogLoading ||
-                    !!catalogError ||
-                    !!error ||
-                    validDraftRows.length === 0
-                  }
-                >
-                  {saving ? "Registrando ingreso..." : "Confirmar recepción"}
-                </button>
-              </div>
-            </div>
-
-            {formError && (
-              <div className="inventory-receipt-error" role="alert">
-                {formError}
-              </div>
-            )}
-          </form>
-        </section>
-      )}
+      {/* MODAL DE NUEVO PROVEEDOR */}
 
       {canManageInventory && supplierModalOpen && (
         <div style={modalOverlayStyle}>
@@ -2281,7 +2786,9 @@ function Inventory() {
                 <span className="inventory-eyebrow">
                   REGISTRO DE PROVEEDORES
                 </span>
+
                 <h2 id="supplier-modal-title">Nuevo proveedor</h2>
+
                 <p>
                   Registra los datos del proveedor para asociarlo a la factura.
                 </p>
@@ -2451,6 +2958,8 @@ function Inventory() {
         </div>
       )}
 
+      {/* MODAL DE NUEVO PRODUCTO */}
+
       {canManageInventory && productModalOpen && (
         <div style={modalOverlayStyle}>
           <div
@@ -2515,9 +3024,11 @@ function Inventory() {
                     required
                   >
                     <option value="MEDICAMENTO">Medicamento</option>
+
                     <option value="DISPOSITIVO_MEDICO">
                       Dispositivo médico
                     </option>
+
                     <option value="INSUMO">Insumo</option>
                   </select>
                 </div>
@@ -2656,7 +3167,9 @@ function Inventory() {
                     }
                   >
                     <option value="AMBIENTE">Ambiente</option>
+
                     <option value="CADENA_FRIO">Cadena de frío</option>
+
                     <option value="OTRA">Otra</option>
                   </select>
                 </div>
@@ -2676,16 +3189,27 @@ function Inventory() {
                       required
                     >
                       <option value="">Seleccionar clase de riesgo</option>
+
                       <option value="I">Clase I</option>
+
                       <option value="IIA">Clase IIa</option>
+
                       <option value="IIB">Clase IIb</option>
+
                       <option value="III">Clase III</option>
                     </select>
                   </div>
                 )}
               </div>
 
-              <p className="inventory-receipt-hint">
+              <p
+                className="inventory-receipt-hint"
+                style={{
+                  background: "var(--s007-header)",
+                  color: "var(--s007-text)",
+                  borderColor: "var(--s007-border)",
+                }}
+              >
                 Después de guardar, el producto quedará seleccionado en la fila
                 donde lo estás registrando. La clase de riesgo se solicita
                 únicamente para dispositivos médicos.

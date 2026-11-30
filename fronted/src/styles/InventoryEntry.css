@@ -367,3 +367,8 @@ html[data-theme="dark"] :is(.inventory-entry-section-title span,.inventory-entry
 html[data-theme="dark"] .inventory-entry-table th { background: var(--s007-table-header); color: #f1f5f9; border-color: var(--s007-border); }
 html[data-theme="dark"] :is(.inventory-entry-table td,.inventory-entry-table-scroll) { border-color: var(--s007-border); color: var(--s007-text); }
 html[data-theme="dark"] :is(.inventory-entry-table input,.inventory-entry-table select) { background: var(--s007-control); color: #f1f5f9; border-color: var(--s007-border); }
+
+.inventory-entry-content,.inventory-entry-header,.inventory-entry-detail { padding: 16px; border-radius: var(--s007-radius); }
+.inventory-entry-section-title h3,.inventory-entry-detail-heading h3 { font-size: var(--s007-font-section); font-weight: 600; }
+.inventory-entry-content :is(input,select,textarea,button) { min-height: var(--s007-control-height); font-size: var(--s007-font-table); }
+.inventory-entry-table :is(th,td) { padding: 8px 10px; font-size: var(--s007-font-table); }

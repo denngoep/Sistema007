@@ -118,6 +118,19 @@
   background: #f8fafb;
 }
 
+.inventory-stat-card {
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.inventory-stat-card:hover,
+.inventory-stat-card:focus-visible {
+  border-color: var(--s007-accent, #00aebc);
+  outline: none;
+}
+
 .inventory-stat-card > span {
   color: #657b8a;
   font-size: 12px;
@@ -907,5 +920,61 @@ html[data-theme="dark"] .inventory-table tbody tr:hover { background: #29445e; }
 html[data-theme="dark"] :is(.inventory-search-container input,.inventory-receipt-field input,.inventory-receipt-field select,.inventory-receipt-field textarea,.warehouse-form input,.warehouse-form select,.warehouse-form textarea) { background: var(--s007-control); color: #f1f5f9; border-color: var(--s007-border); }
 html[data-theme="dark"] :is(.inventory-back-button,.inventory-receipt-cancel,.inventory-secondary-button) { background: var(--s007-control); color: #f1f5f9; border-color: var(--s007-border); }
 html[data-theme="dark"] :is(.warehouse-admin__count,.inventory-module-status) { background: var(--s007-control); color: #b8cadb; }
+
+/* Filtros del catálogo: se mantienen alineados aun cuando cambie el ancho
+   disponible y los textos de ayuda usan el contraste del tema activo. */
+.inventory-products-filters.s007-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  align-items: end;
+  gap: var(--s007-space);
+}
+
+.inventory-products-filters.s007-filters label {
+  min-width: 0;
+  font-weight: 500;
+}
+
+.inventory-products-filters.s007-filters :is(input, select, button) {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.inventory-products-filters.s007-filters input::placeholder {
+  color: var(--s007-muted);
+  opacity: 1;
+}
+
+.inventory-empty {
+  border-color: var(--s007-border);
+  background: var(--s007-surface);
+  color: var(--s007-text);
+}
+
+/* Resumen y accesos: misma densidad de los listados administrativos. */
+.inventory-overview,
+.inventory-operations,
+.inventory-content { max-width: none; margin: 16px 0; padding: 20px; }
+.inventory-overview-heading,
+.inventory-operations-heading { margin-bottom: 14px; }
+.inventory-stats-grid,
+.inventory-modules-grid { gap: 14px; }
+.inventory-module-card { min-height: 118px; gap: 10px; padding: 16px; }
+.inventory-module-icon { width: 40px; height: 40px; border-radius: 10px; }
+.inventory-module-information { gap: 4px; }
+.inventory-module-information strong { font-size: var(--s007-font-card); }
+.inventory-module-information small { font-size: var(--s007-font-muted); line-height: 1.4; }
+.inventory-module-status { padding: 5px 9px; font-size: 11px; }
+
+.inventory-page { font-size: var(--s007-font-body); }
+.inventory-overview h2,.inventory-operations h2,.inventory-toolbar h2 { font-size: var(--s007-font-main); font-weight: 600; }
+.inventory-overview p,.inventory-operations p,.inventory-toolbar span { font-size: var(--s007-font-muted); }
+.inventory-stat-card { min-height: 76px; padding: 12px 14px; border-radius: var(--s007-radius); }
+.inventory-stat-card > span,.inventory-stat-card small { font-size: var(--s007-font-muted); }.inventory-stat-card strong { font-size: var(--s007-font-section); }
+.inventory-module-card { min-height: 104px; padding: 14px; border-radius: var(--s007-radius); }.inventory-module-icon { width: 36px; height: 36px; }.inventory-module-information strong { font-size: var(--s007-font-card); }.inventory-module-information small { font-size: var(--s007-font-muted); }
+.inventory-table :is(th,td) { padding: 8px 10px; font-size: var(--s007-font-table); }.inventory-table th { font-size: var(--s007-font-table); }
+.inventory-receipt-field label,.warehouse-form label { font-size: var(--s007-font-table); font-weight: 500; }.inventory-receipt-field :is(input,select,textarea),.warehouse-form :is(input,select,textarea),.inventory-primary-button,.inventory-secondary-button,.warehouse-action-button { min-height: var(--s007-control-height); font-size: var(--s007-font-table); }
+.warehouse-form { gap: 10px; padding: 14px; border-radius: var(--s007-radius); }.warehouse-form__title h3 { font-size: var(--s007-font-section); }
 html[data-theme="dark"] .warehouse-admin__table { border-color: var(--s007-border); }
 html[data-theme="dark"] .warehouse-admin__legacy { color: #c6d8e5; }

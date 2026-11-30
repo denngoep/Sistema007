@@ -71,3 +71,8 @@ html[data-theme="dark"] .inventory-transfers [style*="dashed"] {
 @media (max-width: 640px) {
   .inventory-transfers { padding: 18px !important; }
 }
+
+.inventory-transfers { padding: 16px !important; border-radius: var(--s007-radius); font-size: var(--s007-font-body); }
+.inventory-transfers :is(h1,h2,h3) { font-size: var(--s007-font-section); font-weight: 600; }
+.inventory-transfers :is(input,select,textarea,button) { min-height: var(--s007-control-height); font-size: var(--s007-font-table); }
+.inventory-transfers :is(table th,table td) { padding: 8px 10px; font-size: var(--s007-font-table); }

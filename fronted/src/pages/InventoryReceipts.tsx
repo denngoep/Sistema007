@@ -82,6 +82,9 @@ export default function InventoryReceipts() {
   const [filter, setFilter] = useState<ReceiptFilter>("TODOS");
 
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
+  const [hasQueried, setHasQueried] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -211,6 +214,26 @@ export default function InventoryReceipts() {
     (sum, receipt) => sum + receipt.totalNoConformes,
     0,
   );
+
+  const totalPages = Math.max(1, Math.ceil(filteredReceipts.length / limit));
+  const currentPage = Math.min(page, totalPages);
+  const pagedReceipts = filteredReceipts.slice(
+    (currentPage - 1) * limit,
+    currentPage * limit,
+  );
+
+  const applyFilter = (next: ReceiptFilter) => {
+    setFilter(next);
+    setPage(1);
+    setHasQueried(true);
+  };
+
+  const clearFilters = () => {
+    setSearch("");
+    setFilter("TODOS");
+    setPage(1);
+    setHasQueried(false);
+  };
 
   async function openDetail(id: number) {
     if (saving) return;
@@ -417,40 +440,46 @@ export default function InventoryReceipts() {
       </div>
 
       <div className="inventory-overview">
-        <button type="button" onClick={() => setFilter("TODOS")} aria-pressed={filter === "TODOS"}>
+        <button type="button" onClick={() => applyFilter("TODOS")} aria-pressed={hasQueried && filter === "TODOS"}>
           <strong>{receipts.length}</strong>
           <span>Recepciones registradas</span>
         </button>
 
-        <button type="button" onClick={() => setFilter("PENDIENTE")} aria-pressed={filter === "PENDIENTE"}>
+        <button type="button" onClick={() => applyFilter("PENDIENTE")} aria-pressed={hasQueried && filter === "PENDIENTE"}>
           <strong>{totalPending}</strong>
           <span>Productos pendientes</span>
         </button>
 
-        <button type="button" onClick={() => setFilter("CONFORME")} aria-pressed={filter === "CONFORME"}>
+        <button type="button" onClick={() => applyFilter("CONFORME")} aria-pressed={hasQueried && filter === "CONFORME"}>
           <strong>{totalConforming}</strong>
           <span>Productos conformes</span>
         </button>
 
-        <button type="button" onClick={() => setFilter("NO_CONFORME")} aria-pressed={filter === "NO_CONFORME"}>
+        <button type="button" onClick={() => applyFilter("NO_CONFORME")} aria-pressed={hasQueried && filter === "NO_CONFORME"}>
           <strong>{totalNonConforming}</strong>
           <span>Productos no conformes</span>
         </button>
       </div>
 
-      <div className="inventory-toolbar">
+      <div className="inventory-toolbar s007-filters">
         <input
           type="search"
           placeholder="Buscar factura, acta o proveedor"
           aria-label="Buscar recepción"
           value={search}
-          onChange={(event) => setSearch(event.target.value)}
+          onChange={(event) => {
+            setSearch(event.target.value);
+            setPage(1);
+            setHasQueried(
+              Boolean(event.target.value.trim()) || filter !== "TODOS",
+            );
+          }}
         />
 
         <select
           aria-label="Filtrar recepciones"
           value={filter}
-          onChange={(event) => setFilter(event.target.value as ReceiptFilter)}
+          onChange={(event) => applyFilter(event.target.value as ReceiptFilter)}
         >
           <option value="TODOS">Todas las recepciones</option>
 
@@ -460,18 +489,46 @@ export default function InventoryReceipts() {
 
           <option value="NO_CONFORME">Con productos no conformes</option>
         </select>
+
+        <label>
+          Registros por página
+          <select
+            aria-label="Registros por página"
+            value={limit}
+            onChange={(event) => {
+              setLimit(Number(event.target.value));
+              setPage(1);
+            }}
+          >
+            <option value={10}>10</option>
+            <option value={25}>25</option>
+            <option value={50}>50</option>
+          </select>
+        </label>
+
+        <button type="button" onClick={() => { setFilter("TODOS"); setSearch(""); setPage(1); setHasQueried(true); }}>
+          Consultar todos
+        </button>
+
+        <button type="button" onClick={clearFilters}>
+          Limpiar filtros
+        </button>
       </div>
 
       {loading && <p>Cargando recepciones...</p>}
 
       {error && <p role="alert">{error}</p>}
 
-      {!loading && !error && filteredReceipts.length === 0 && (
+      {!loading && !error && !hasQueried && (
+        <p>Usa los filtros, selecciona un indicador o pulsa «Consultar todos» para consultar las recepciones.</p>
+      )}
+
+      {!loading && !error && hasQueried && filteredReceipts.length === 0 && (
         <p>No se encontraron recepciones con los filtros seleccionados.</p>
       )}
 
-      {!loading && !error && filteredReceipts.length > 0 && (
-        <div className="inventory-receipts-table-wrap">
+      {!loading && !error && hasQueried && filteredReceipts.length > 0 && (
+        <div className="inventory-receipts-table-wrap s007-table-wrap">
           <table className="inventory-table">
             <thead>
               <tr>
@@ -488,7 +545,7 @@ export default function InventoryReceipts() {
             </thead>
 
             <tbody>
-              {filteredReceipts.map((receipt) => (
+              {pagedReceipts.map((receipt) => (
                 <tr key={receipt.id}>
                   <td title={receipt.numeroActa}>{receipt.numeroActa}</td>
 
@@ -533,6 +590,15 @@ export default function InventoryReceipts() {
               ))}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {!loading && !error && hasQueried && filteredReceipts.length > 0 && (
+        <div className="s007-pagination">
+          <span>{filteredReceipts.length} resultado(s)</span>
+          <button type="button" disabled={currentPage <= 1} onClick={() => setPage((value) => value - 1)}>Anterior</button>
+          <span>Página {currentPage} de {totalPages}</span>
+          <button type="button" disabled={currentPage >= totalPages} onClick={() => setPage((value) => value + 1)}>Siguiente</button>
         </div>
       )}
 

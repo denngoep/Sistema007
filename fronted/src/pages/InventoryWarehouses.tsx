@@ -224,7 +224,7 @@ export default function InventoryWarehouses() {
         </div>
       </form>
 
-      <div className="inventory-table-wrapper warehouse-admin__table">
+      <div className="inventory-table-wrapper warehouse-admin__table s007-table-wrap">
         <table className="inventory-table">
           <thead><tr><th>Código</th><th>Bodega</th><th>Sede</th><th>Tipo</th><th>Dispensación</th><th>Estado</th><th>Actualización</th><th>Acciones</th></tr></thead>
           <tbody>

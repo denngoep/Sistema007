@@ -995,6 +995,73 @@ export type InventoryDocument = {
   registradoPor: { nombre: string };
 };
 
+export type InventorySupport = {
+  id: number | null;
+  operationId: number;
+  origen: "INVENTARIO" | "DISPENSACION";
+  tipo: string;
+  numero: string;
+  fecha: string;
+  referencia: string | null;
+  bodegaOrigen: string | null;
+  bodegaDestino: string | null;
+  responsable: string;
+  sede: string | null;
+  mime: string | null;
+  tamano: number | null;
+  sha256: string | null;
+  creadoAt: string | null;
+  downloadUrl: string | null;
+  generateUrl: string | null;
+  tipoDocumento: string;
+  version: number;
+  estadoDocumental: "DISPONIBLE" | "PENDIENTE_GENERACION" | "ARCHIVO_NO_DISPONIBLE" | "ERROR_INTEGRIDAD";
+};
+
+export type InventorySupportsPage = {
+  items: InventorySupport[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+};
+
+export async function getInventorySupports(filters: {
+  tipo?: string; desde?: string; hasta?: string; comprobante?: string;
+  referencia?: string; bodegaId?: string; sedeId?: string; paciente?: string;
+  tipoDocumento?: string; estadoDocumental?: string; page?: number; limit?: number;
+} = {}): Promise<InventorySupportsPage> {
+  const params = new URLSearchParams();
+  Object.entries(filters).forEach(([key, value]) => { if (value) params.set(key, String(value)); });
+  const response = await fetch(`${API_URL}/inventory/supports?${params.toString()}`);
+  if (!response.ok) throw new Error(await getApiErrorMessage(response, "No fue posible consultar los soportes de movimientos"));
+  return response.json() as Promise<InventorySupportsPage>;
+}
+
+export async function openInventorySupport(downloadUrl: string, print = false): Promise<void> {
+  const response = await fetch(`${API_URL}${downloadUrl}`);
+  if (!response.ok) throw new Error(await getApiErrorMessage(response, "No fue posible obtener el comprobante"));
+  const blob = await response.blob();
+  const url = URL.createObjectURL(blob);
+  if (print) {
+    const printable = window.open(url, "_blank", "noopener,noreferrer");
+    printable?.addEventListener("load", () => printable.print(), { once: true });
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    return;
+  }
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "Sistema007_soporte.pdf";
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
+}
+
+export async function generateInventorySupport(generateUrl: string) {
+  const response = await fetch(`${API_URL}${generateUrl}`, { method: "POST" });
+  if (!response.ok) throw new Error(await getApiErrorMessage(response, "No fue posible generar el comprobante"));
+  return response.json() as Promise<{ documentoId?: number; existente?: boolean }>;
+}
+
 export async function getInventoryMovementDocuments(
   movementId: number,
 ): Promise<InventoryDocument[]> {

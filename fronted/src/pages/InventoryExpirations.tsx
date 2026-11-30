@@ -178,9 +178,9 @@ function InventoryExpirations({
   const currentRole = getCurrentRole();
   const functionalTestAccess = useFunctionalTestAccess();
 
-  const canManageExpirations = functionalTestAccess || MANAGEMENT_ROLES.some(
-    (role) => role === currentRole,
-  );
+  const canManageExpirations =
+    functionalTestAccess ||
+    MANAGEMENT_ROLES.some((role) => role === currentRole);
 
   const [productos, setProductos] = useState<InventoryProduct[]>([]);
 
@@ -197,6 +197,15 @@ function InventoryExpirations({
   const [statusFilter, setStatusFilter] = useState<ExpirationFilter>("TODOS");
 
   const [warehouseFilter, setWarehouseFilter] = useState("");
+  const [codeFilter, setCodeFilter] = useState("");
+  const [productFilter, setProductFilter] = useState("");
+  const [lotFilter, setLotFilter] = useState("");
+  const [expirationFrom, setExpirationFrom] = useState("");
+  const [expirationTo, setExpirationTo] = useState("");
+
+  const [page, setPage] = useState(1);
+  const [limit, setLimit] = useState(10);
+  const [hasQueried, setHasQueried] = useState(false);
 
   const [management, setManagement] = useState<ManagementSelection | null>(
     null,
@@ -318,6 +327,9 @@ function InventoryExpirations({
 
   const filteredRows = useMemo(() => {
     const term = search.trim().toLowerCase();
+    const code = codeFilter.trim().toLowerCase();
+    const product = productFilter.trim().toLowerCase();
+    const lot = lotFilter.trim().toLowerCase();
 
     return rows
       .filter((row) => {
@@ -338,6 +350,28 @@ function InventoryExpirations({
       })
       .filter(
         (row) => !warehouseFilter || row.bodegaId === Number(warehouseFilter),
+      )
+      .filter(
+        (row) =>
+          !code ||
+          String(row.producto.codigoInterno ?? "")
+            .toLowerCase()
+            .includes(code),
+      )
+      .filter(
+        (row) =>
+          !product || row.producto.descripcion.toLowerCase().includes(product),
+      )
+      .filter((row) => !lot || row.lote.numeroLote.toLowerCase().includes(lot))
+      .filter(
+        (row) =>
+          !expirationFrom ||
+          row.lote.fechaVencimiento.slice(0, 10) >= expirationFrom,
+      )
+      .filter(
+        (row) =>
+          !expirationTo ||
+          row.lote.fechaVencimiento.slice(0, 10) <= expirationTo,
       )
       .filter((row) => {
         const days = row.diasParaVencer;
@@ -367,7 +401,53 @@ function InventoryExpirations({
           a.diasParaVencer - b.diasParaVencer ||
           a.bodega.localeCompare(b.bodega),
       );
-  }, [rows, search, statusFilter, warehouseFilter]);
+  }, [
+    rows,
+    search,
+    statusFilter,
+    warehouseFilter,
+    codeFilter,
+    productFilter,
+    lotFilter,
+    expirationFrom,
+    expirationTo,
+  ]);
+
+  // PAGINACIÓN
+
+  const totalPages = Math.max(1, Math.ceil(filteredRows.length / limit));
+
+  const currentPage = Math.min(page, totalPages);
+
+  const pagedRows = useMemo(
+    () => filteredRows.slice((currentPage - 1) * limit, currentPage * limit),
+    [filteredRows, currentPage, limit],
+  );
+
+  const resetFilters = () => {
+    setSearch("");
+    setCodeFilter("");
+    setProductFilter("");
+    setLotFilter("");
+    setWarehouseFilter("");
+    setStatusFilter("TODOS");
+    setExpirationFrom("");
+    setExpirationTo("");
+    setPage(1);
+    setHasQueried(false);
+  };
+
+  const applyStatusFilter = (next: ExpirationFilter) => {
+    setStatusFilter(next);
+    setPage(1);
+    setHasQueried(true);
+  };
+
+  const hasActiveFilters = Boolean(
+    search || codeFilter || productFilter || lotFilter || warehouseFilter ||
+      expirationFrom || expirationTo || statusFilter !== "TODOS",
+  );
+  const showResults = hasQueried || hasActiveFilters;
 
   const availableDestinations = useMemo(() => {
     if (!management || !canManageExpirations) {
@@ -537,37 +617,37 @@ function InventoryExpirations({
       </div>
 
       <div className="expiration-summary">
-        <article className="expiration-summary-card">
+        <button type="button" className={`expiration-summary-card ${statusFilter === "VENCIDO" && showResults ? "is-active" : ""}`} onClick={() => applyStatusFilter("VENCIDO")}>
           <span>Lotes vencidos por bodega</span>
 
           <strong>{loading ? "—" : summary.vencidos}</strong>
 
           <small>{summary.unidadesVencidas} unidades vencidas</small>
-        </article>
+        </button>
 
-        <article className="expiration-summary-card">
+        <button type="button" className={`expiration-summary-card ${statusFilter === "0_30" && showResults ? "is-active" : ""}`} onClick={() => applyStatusFilter("0_30")}>
           <span>Próximos 30 días</span>
 
           <strong>{loading ? "—" : summary.proximos30}</strong>
 
           <small>Incluye los que vencen hoy</small>
-        </article>
+        </button>
 
-        <article className="expiration-summary-card">
+        <button type="button" className={`expiration-summary-card ${statusFilter === "31_60" && showResults ? "is-active" : ""}`} onClick={() => applyStatusFilter("31_60")}>
           <span>De 31 a 60 días</span>
 
           <strong>{loading ? "—" : summary.proximos60}</strong>
 
           <small>Seguimiento preventivo</small>
-        </article>
+        </button>
 
-        <article className="expiration-summary-card">
+        <button type="button" className={`expiration-summary-card ${statusFilter === "61_90" && showResults ? "is-active" : ""}`} onClick={() => applyStatusFilter("61_90")}>
           <span>De 61 a 90 días</span>
 
           <strong>{loading ? "—" : summary.proximos90}</strong>
 
           <small>Control anticipado</small>
-        </article>
+        </button>
       </div>
 
       {success && (
@@ -582,7 +662,7 @@ function InventoryExpirations({
         </div>
       )}
 
-      <div className="expiration-filters">
+      <div className="expiration-filters s007-filters">
         <div className="expiration-filter-field">
           <label htmlFor="expiration-search">Buscar producto o lote</label>
 
@@ -590,7 +670,11 @@ function InventoryExpirations({
             id="expiration-search"
             type="search"
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setPage(1);
+              setHasQueried(Boolean(event.target.value.trim()));
+            }}
             placeholder="Código, producto, lote o INVIMA"
           />
         </div>
@@ -601,9 +685,11 @@ function InventoryExpirations({
           <select
             id="expiration-status"
             value={statusFilter}
-            onChange={(event) =>
-              setStatusFilter(event.target.value as ExpirationFilter)
-            }
+            onChange={(event) => {
+              setStatusFilter(event.target.value as ExpirationFilter);
+              setPage(1);
+              setHasQueried(event.target.value !== "TODOS");
+            }}
           >
             <option value="TODOS">Todos los estados</option>
 
@@ -625,7 +711,11 @@ function InventoryExpirations({
           <select
             id="expiration-warehouse"
             value={warehouseFilter}
-            onChange={(event) => setWarehouseFilter(event.target.value)}
+            onChange={(event) => {
+              setWarehouseFilter(event.target.value);
+              setPage(1);
+              setHasQueried(Boolean(event.target.value));
+            }}
           >
             <option value="">Todas las bodegas</option>
 
@@ -636,21 +726,130 @@ function InventoryExpirations({
             ))}
           </select>
         </div>
+
+        <div className="expiration-filter-field">
+          <label htmlFor="expiration-code">Código interno</label>
+
+          <input
+            id="expiration-code"
+            value={codeFilter}
+            onChange={(event) => {
+              setCodeFilter(event.target.value);
+              setPage(1);
+              setHasQueried(Boolean(event.target.value.trim()));
+            }}
+            placeholder="Código"
+          />
+        </div>
+
+        <div className="expiration-filter-field">
+          <label htmlFor="expiration-product">Producto</label>
+
+          <input
+            id="expiration-product"
+            value={productFilter}
+            onChange={(event) => {
+              setProductFilter(event.target.value);
+              setPage(1);
+              setHasQueried(Boolean(event.target.value.trim()));
+            }}
+            placeholder="Nombre del producto"
+          />
+        </div>
+
+        <div className="expiration-filter-field">
+          <label htmlFor="expiration-lot">Número de lote</label>
+
+          <input
+            id="expiration-lot"
+            value={lotFilter}
+            onChange={(event) => {
+              setLotFilter(event.target.value);
+              setPage(1);
+              setHasQueried(Boolean(event.target.value.trim()));
+            }}
+            placeholder="Lote"
+          />
+        </div>
+
+        <div className="expiration-filter-field">
+          <label htmlFor="expiration-from">Vence desde</label>
+
+          <input
+            id="expiration-from"
+            type="date"
+            value={expirationFrom}
+            onChange={(event) => {
+              setExpirationFrom(event.target.value);
+              setPage(1);
+              setHasQueried(Boolean(event.target.value));
+            }}
+          />
+        </div>
+
+        <div className="expiration-filter-field">
+          <label htmlFor="expiration-to">Vence hasta</label>
+
+          <input
+            id="expiration-to"
+            type="date"
+            value={expirationTo}
+            onChange={(event) => {
+              setExpirationTo(event.target.value);
+              setPage(1);
+              setHasQueried(Boolean(event.target.value));
+            }}
+          />
+        </div>
+
+        <div className="expiration-filter-field">
+          <label htmlFor="expiration-limit">Registros por página</label>
+
+          <select
+            id="expiration-limit"
+            value={limit}
+            onChange={(event) => {
+              setLimit(Number(event.target.value));
+              setPage(1);
+            }}
+          >
+            <option value={10}>10</option>
+            <option value={25}>25</option>
+            <option value={50}>50</option>
+          </select>
+        </div>
+
+        <div className="expiration-filter-actions">
+          <button type="button" className="expiration-primary-button" onClick={() => { setHasQueried(true); setPage(1); }}>
+            Consultar todos
+          </button>
+          <button
+            type="button"
+            className="expiration-cancel-button"
+            onClick={resetFilters}
+          >
+            Limpiar filtros
+          </button>
+        </div>
       </div>
 
-      <div className="expiration-results-heading">
+      {showResults && <div className="expiration-results-heading">
         <h3>Detalle de vencimientos</h3>
 
         <span>
           {loading ? "Consultando..." : `${filteredRows.length} registros`}
         </span>
-      </div>
+      </div>}
+
+      {!loading && !error && !showResults && (
+        <div className="inventory-empty"><h3>Consulta bajo demanda</h3><p>Usa los filtros, selecciona un indicador o pulsa «Consultar todos» para ver los lotes.</p></div>
+      )}
 
       {loading && (
         <div className="inventory-message">Consultando vencimientos...</div>
       )}
 
-      {!loading && !error && filteredRows.length === 0 && (
+      {!loading && !error && showResults && filteredRows.length === 0 && (
         <div className="inventory-empty">
           <h3>No se encontraron lotes</h3>
 
@@ -661,8 +860,8 @@ function InventoryExpirations({
         </div>
       )}
 
-      {!loading && !error && filteredRows.length > 0 && (
-        <div className="expiration-table-wrapper">
+      {!loading && !error && showResults && filteredRows.length > 0 && (
+        <div className="expiration-table-wrapper s007-table-wrap">
           <table className="inventory-table expiration-table">
             <thead>
               <tr>
@@ -679,11 +878,10 @@ function InventoryExpirations({
             </thead>
 
             <tbody>
-              {filteredRows.map((row) => {
+              {pagedRows.map((row) => {
                 const status = getExpirationStatus(row.diasParaVencer);
 
                 const isExpired = row.diasParaVencer < 0;
-
                 const canManage = canManageRow(row);
 
                 return (
@@ -758,6 +956,30 @@ function InventoryExpirations({
               })}
             </tbody>
           </table>
+        </div>
+      )}
+
+      {!loading && !error && showResults && filteredRows.length > 0 && (
+        <div className="s007-pagination">
+          <button
+            type="button"
+            disabled={currentPage <= 1}
+            onClick={() => setPage(currentPage - 1)}
+          >
+            Anterior
+          </button>
+
+          <span>
+            Página {currentPage} de {totalPages}
+          </span>
+
+          <button
+            type="button"
+            disabled={currentPage >= totalPages}
+            onClick={() => setPage(currentPage + 1)}
+          >
+            Siguiente
+          </button>
         </div>
       )}
 

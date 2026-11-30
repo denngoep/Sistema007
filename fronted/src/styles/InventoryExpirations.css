@@ -59,6 +59,30 @@
   background: #fff;
 }
 
+.expiration-summary-card {
+  width: 100%;
+  appearance: none;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.expiration-summary-card.is-active {
+  border-color: var(--s007-accent, #00aebc);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--s007-accent, #00aebc) 20%, transparent);
+}
+
+.expiration-primary-button {
+  min-height: var(--s007-control-height);
+  padding: 0 12px;
+  border: 1px solid var(--s007-primary, #062b55);
+  border-radius: var(--s007-radius);
+  background: var(--s007-primary, #062b55);
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
 .expiration-summary-card span {
   font-size: 13px;
   font-weight: 600;
@@ -77,7 +101,7 @@
 
 .expiration-filters {
   display: grid;
-  grid-template-columns: 2fr 1fr 1.4fr;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 16px;
   padding: 22px;
   border: 1px solid #e2eaf0;
@@ -167,23 +191,23 @@
 }
 
 .expiration-status-expired {
-  color: #a52626;
-  background: #fdeaea;
+  color: #7a1616;
+  background: #fbdede;
 }
 
 .expiration-status-critical {
-  color: #a45312;
-  background: #fff0df;
+  color: #7a3808;
+  background: #ffe7c7;
 }
 
 .expiration-status-warning {
-  color: #806000;
-  background: #fff8d9;
+  color: #654c00;
+  background: #fff1b8;
 }
 
 .expiration-status-notice {
-  color: #126a80;
-  background: #e5f5f8;
+  color: #075468;
+  background: #d8f0f3;
 }
 
 .expiration-manage-button {
@@ -249,6 +273,9 @@
   background: white;
   box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
 }
+
+.expiration-filter-actions { display:flex; align-items:end; }
+.expiration-filter-actions .expiration-cancel-button { min-height:var(--s007-control-height); padding:0 12px; white-space:nowrap; }
 
 .expiration-modal-header {
   display: flex;
@@ -362,3 +389,33 @@ html[data-theme="dark"] .expiration-table th { background: var(--s007-table-head
 html[data-theme="dark"] .expiration-table td { background: var(--s007-surface); color: var(--s007-text); }
 html[data-theme="dark"] .expiration-selected-lot { background: var(--s007-header); color: var(--s007-text); }
 html[data-theme="dark"] .expiration-cancel-button { background: var(--s007-control); border-color: var(--s007-border); color: var(--s007-heading); }
+html[data-theme="dark"] .expiration-status-expired { color:#ffd4d4; background:#6d242b; }
+html[data-theme="dark"] .expiration-status-critical { color:#ffe0b3; background:#70451d; }
+html[data-theme="dark"] .expiration-status-warning { color:#fff0ae; background:#635113; }
+html[data-theme="dark"] .expiration-status-notice { color:#c6f2f5; background:#1b5967; }
+
+.expiration-page,.expiration-card,.expiration-modal { padding: 16px; border-radius: var(--s007-radius); }
+.expiration-page :is(h1,h2,h3) { font-size: var(--s007-font-section); font-weight: 600; }
+.expiration-page :is(input,select,textarea,button) { min-height: var(--s007-control-height); font-size: var(--s007-font-table); }
+.expiration-table :is(th,td) { padding: 8px 10px; font-size: var(--s007-font-table); }
+.expiration-table :is(strong, td strong) { font-size:var(--s007-font-table); font-weight:500; }
+.expiration-status { padding:4px 8px; font-size:var(--s007-font-muted); font-weight:600; }
+
+/* Indicadores compactos, equivalentes a los resúmenes del inventario. */
+.expiration-summary { gap: 14px; }
+.expiration-summary-card {
+  min-height: 76px;
+  gap: 5px;
+  padding: 12px 14px;
+  border-radius: var(--s007-radius);
+  color: var(--s007-text);
+}
+.expiration-summary-card span,
+.expiration-summary-card small { font-size: var(--s007-font-muted); }
+.expiration-summary-card strong { font-size: var(--s007-font-section); color: var(--s007-heading); }
+.expiration-filters { gap: 10px; padding: 12px; border-radius: var(--s007-radius); }
+.expiration-filter-field { gap: 4px; }
+.expiration-filter-field label { font-size: var(--s007-font-table); font-weight: 500; color: var(--s007-muted); }
+.expiration-filter-field input,
+.expiration-filter-field select,
+.expiration-filter-field textarea { min-height: var(--s007-control-height); height: var(--s007-control-height); padding: 0 10px; border-color: var(--s007-border); background: var(--s007-control); color: var(--s007-text); font-size: var(--s007-font-table); }

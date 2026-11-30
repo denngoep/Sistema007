@@ -17,6 +17,7 @@ import {
   type InventoryReportQuery,
 } from '../services/inventory-movements.service';
 import { hasFunctionalTestAccess } from '../testing/functional-test-access.service';
+import { hasAuthorizedRole } from '../auth/authorization.policy';
 
 type AuthenticatedRequest = {
   user?: {
@@ -50,6 +51,8 @@ export class InventoryMovementsController {
       select: {
         activo: true,
         rol: true,
+        roles: { select: { rol: true } },
+        permisos: { select: { permiso: true, permitido: true } },
       },
     });
 
@@ -67,7 +70,11 @@ export class InventoryMovementsController {
     ];
 
     if (
-      !allowedRoles.includes(usuario.rol) &&
+      !hasAuthorizedRole(
+        usuario,
+        allowedRoles as import('../generated/prisma/enums').RolUsuario[],
+        'INVENTORY_READ',
+      ) &&
       !(await hasFunctionalTestAccess(this.prisma, usuarioId))
     ) {
       throw new ForbiddenException(
