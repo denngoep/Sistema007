@@ -1,5 +1,6 @@
 # Starts the normal local environment against sistema007.
-# The functional-test database is selected only by npm run dev:test.
+# The API is made available before Vite so the login form never targets a
+# backend that is still compiling on its first request.
 function Get-ListeningPort([int]$Port) {
   $portPattern = [regex]::Escape(":$Port")
   return netstat -ano |
@@ -41,33 +42,35 @@ Write-Host 'Sistema 007: iniciando ENTORNO NORMAL.'
 Write-Host 'Base: sistema007 | Backend: http://localhost:3000 | Frontend: http://localhost:5173'
 Write-Host 'Documentos de inventario: habilitados con almacenamiento privado local.'
 
-$frontend = Start-Process -FilePath 'npm.cmd' -ArgumentList @('run', 'dev', '--', '--host', 'localhost', '--port', '5173', '--strictPort') -WorkingDirectory (Join-Path $root 'fronted') -PassThru -NoNewWindow
+$backend = Start-Process -FilePath 'npm.cmd' -ArgumentList @('run', 'start:dev') -WorkingDirectory (Join-Path $root 'backend') -PassThru -NoNewWindow
 
 try {
-  $deadline = (Get-Date).AddSeconds(30)
+  $deadline = (Get-Date).AddSeconds(75)
   do {
-    Start-Sleep -Seconds 1
-    $frontend.Refresh()
-    $frontendListening = Get-ListeningPort $frontendPort
-  } while (!$frontend.HasExited -and !$frontendListening -and (Get-Date) -lt $deadline)
+    Start-Sleep -Milliseconds 500
+    $backend.Refresh()
+    $backendListening = Get-ListeningPort $backendPort
+  } while (!$backend.HasExited -and !$backendListening -and (Get-Date) -lt $deadline)
 
-  if ($frontend.HasExited -or !$frontendListening) {
-    throw 'El frontend no quedó disponible en el puerto 5173. Revisa el mensaje anterior antes de continuar.'
+  if ($backend.HasExited -or !$backendListening) {
+    throw 'El backend no quedó disponible en el puerto 3000. Revisa el mensaje anterior antes de continuar.'
   }
 
-  Push-Location (Join-Path $root 'backend')
+  Write-Host 'Backend disponible. Iniciando frontend...'
+  Push-Location (Join-Path $root 'fronted')
   try {
-    & npm.cmd run start:dev
-    $backendExitCode = $LASTEXITCODE
+    & npm.cmd run dev -- --host localhost --port 5173 --strictPort
+    $frontendExitCode = $LASTEXITCODE
   } finally {
     Pop-Location
   }
 
-  if ($backendExitCode -ne 0) {
-    Write-Error "El backend normal finalizó con código $backendExitCode."
+  if ($frontendExitCode -ne 0) {
+    Write-Error "El frontend finalizó con código $frontendExitCode."
   }
 } finally {
-  if ($frontend -and !$frontend.HasExited) {
-    & taskkill.exe /PID $frontend.Id /T /F *> $null
+  if ($backend -and !$backend.HasExited) {
+    # This PID belongs to this launcher. Do not affect unrelated processes.
+    & taskkill.exe /PID $backend.Id /T /F *> $null
   }
 }
