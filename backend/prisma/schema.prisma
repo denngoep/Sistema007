@@ -154,9 +154,11 @@ model Servicio {
 model Usuario {
   id               Int        @id @default(autoincrement())
   nombre           String
+  nombreUsuario    String?    @unique @db.VarChar(64)
   correo           String     @unique
   password         String
   rol              RolUsuario @default(AUXILIAR_FARMACIA)
+  debeCambiarPassword Boolean @default(false)
   activo           Boolean    @default(true)
   intentosFallidos Int        @default(0)
   createdAt        DateTime   @default(now())
@@ -192,8 +194,43 @@ model Usuario {
 
   correccionesRecepcion CorreccionDetalleRecepcion[]
 
+  roles UsuarioRol[]
+  permisos UsuarioPermiso[]
+
   @@index([servicioId])
   @@map("usuarios")
+}
+
+// Roles adicionales de una cuenta. `Usuario.rol` se conserva como rol
+// principal para compatibilidad con las autorizaciones ya existentes.
+model UsuarioRol {
+  id        Int        @id @default(autoincrement())
+  usuarioId Int
+  rol       RolUsuario
+  createdAt DateTime   @default(now())
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@unique([usuarioId, rol])
+  @@index([rol])
+  @@map("usuarios_roles")
+}
+
+// Excepciones explícitas por permiso. El catálogo de claves se valida en la
+// capa de autorización; no concede acceso si el rol efectivo no lo permite.
+model UsuarioPermiso {
+  id        Int      @id @default(autoincrement())
+  usuarioId Int
+  permiso   String   @db.VarChar(100)
+  permitido Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  usuario Usuario @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+
+  @@unique([usuarioId, permiso])
+  @@index([permiso])
+  @@map("usuarios_permisos")
 }
 
 model Paciente {
@@ -242,12 +279,45 @@ model AtencionClinica {
   profesionalId     Int
   numeroIngreso     String   @unique
   fechaAtencion     DateTime @default(now())
-  motivoConsulta    String?
-  evolucion         String?
-  diagnostico       String?
-  observaciones     String?
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+
+  // Valoración clínica
+
+  motivoConsulta   String?
+  enfermedadActual String? @db.Text
+  evolucion        String?
+  examenFisico     String? @db.Text
+  diagnostico      String? @db.VarChar(500)
+  planManejo       String? @db.Text
+  observaciones    String?
+
+  // Signos vitales
+  // Presión arterial: mmHg
+  // Frecuencia cardíaca: latidos/minuto
+  // Frecuencia respiratoria: respiraciones/minuto
+  // Temperatura: grados Celsius
+  // Saturación de oxígeno: porcentaje
+
+  presionSistolica       Int?
+  presionDiastolica      Int?
+  frecuenciaCardiaca     Int?
+  frecuenciaRespiratoria Int?
+  temperatura            Decimal? @db.Decimal(4, 2)
+  saturacionOxigeno      Decimal? @db.Decimal(5, 2)
+
+  // Datos antropométricos
+  // Peso: kilogramos
+  // Talla: centímetros
+  // IMC calculado a partir del peso y la talla
+
+  peso  Decimal? @db.Decimal(6, 2)
+  talla Decimal? @db.Decimal(5, 2)
+
+  // Auditoría
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relaciones
 
   historiaClinica HistoriaClinica @relation(fields: [historiaClinicaId], references: [id], onDelete: Cascade)
 
@@ -264,7 +334,7 @@ model DiagnosticoPaciente {
   id                Int             @id @default(autoincrement())
   historiaClinicaId Int
   atencionClinicaId Int?
-  nombre            String
+  nombre            String          @db.VarChar(500)
   codigoCie10       String?
   tipo              TipoDiagnostico
   requiereEsquema   Boolean         @default(false)
@@ -412,6 +482,7 @@ model LoteInventario {
 
   // Temporal: HU-017 y HU-018 todavía utilizan este campo.
   // El stock definitivo será controlado por ExistenciaInventario.
+
   cantidad Int @default(0)
 
   estado    EstadoLoteInventario @default(DISPONIBLE)
@@ -727,6 +798,7 @@ model MovimientoInventario {
 
 // Archivos privados del módulo de inventario. El contenido se guarda fuera de
 // la carpeta pública; aquí solo permanecen metadatos e integridad.
+
 model DocumentoInventario {
   id                  Int      @id @default(autoincrement())
   claveAlmacenamiento String   @unique(map: "documentos_inventario_claveAlmacenamiento_key") @db.VarChar(80)
@@ -747,6 +819,7 @@ model DocumentoInventario {
 }
 
 // Versiones inmutables de comprobantes y anexos de cada movimiento.
+
 model DocumentoMovimientoInventario {
   id                     Int      @id @default(autoincrement())
   movimientoInventarioId Int
@@ -770,6 +843,7 @@ model DocumentoMovimientoInventario {
 }
 
 // Facturas y anexos de recepción; las versiones no sustituyen el original.
+
 model DocumentoActaRecepcion {
   id                    Int      @id @default(autoincrement())
   actaRecepcionId       Int
@@ -792,6 +866,7 @@ model DocumentoActaRecepcion {
 
 // Soportes privados y versionados de una corrección concreta. No sustituye la
 // referencia textual de la corrección ni modifica documentos históricos.
+
 model DocumentoCorreccionDetalleRecepcion {
   id                           Int      @id @default(autoincrement())
   correccionDetalleRecepcionId Int
@@ -958,50 +1033,100 @@ model CorreccionDetalleRecepcion {
 }
 
 model DocumentoDispensacion {
-  id                  Int                   @id @default(autoincrement())
+  id                  Int      @id @default(autoincrement())
   dispensacionId      Int
-  proposito           String                @db.VarChar(32)
-  claveAlmacenamiento String                @unique @db.VarChar(80)
-  sha256              String                @db.Char(64)
-  mime                String                @db.VarChar(64)
+  proposito           String   @db.VarChar(32)
+  claveAlmacenamiento String   @unique @db.VarChar(80)
+  sha256              String   @db.Char(64)
+  mime                String   @db.VarChar(64)
   tamano              Int
-  creadoAt            DateTime              @default(now())
+  creadoAt            DateTime @default(now())
   creadoPorId         Int
-  versionPlantilla    String?               @db.VarChar(32)
-  dispensacion        Dispensacion          @relation(fields: [dispensacionId], references: [id], onDelete: Restrict)
-  creadoPor           Usuario               @relation(fields: [creadoPorId], references: [id], onDelete: Restrict)
-  bases               SoporteDispensacion[] @relation("DocumentoBase")
-  firmados            SoporteDispensacion[] @relation("DocumentoFirmado")
-  firmas              SoporteDispensacion[] @relation("ImagenFirma")
+  versionPlantilla    String?  @db.VarChar(32)
+
+  dispensacion Dispensacion @relation(fields: [dispensacionId], references: [id], onDelete: Restrict)
+  creadoPor    Usuario      @relation(fields: [creadoPorId], references: [id], onDelete: Restrict)
+
+  bases    SoporteDispensacion[] @relation("DocumentoBase")
+  firmados SoporteDispensacion[] @relation("DocumentoFirmado")
+  firmas   SoporteDispensacion[] @relation("ImagenFirma")
 
   @@index([dispensacionId, proposito])
   @@map("documentos_dispensacion")
 }
 
 model SoporteDispensacion {
-  id                      Int                    @id @default(autoincrement())
+  id                      Int                   @id @default(autoincrement())
   dispensacionId          Int
   version                 Int
   modalidad               TipoFirmaDispensacion
-  tipoReceptor            String                 @db.VarChar(32)
+  tipoReceptor            String                @db.VarChar(32)
   nombreReceptor          String
-  tipoDocumentoReceptor   String                 @db.VarChar(32)
+  tipoDocumentoReceptor   String                @db.VarChar(32)
   numeroDocumentoReceptor String
   relacionReceptor        String?
-  constanciaAutorizacion  String?                @db.Text
+  constanciaAutorizacion  String?               @db.Text
   fechaFirma              DateTime
-  registradoAt            DateTime               @default(now())
+  registradoAt            DateTime              @default(now())
   registradoPorId         Int
-  motivoCorreccion        String?                @db.Text
+  motivoCorreccion        String?               @db.Text
   documentoBaseId         Int
-  documentoFirmadoId      Int                    @unique
-  imagenFirmaId           Int?                   @unique
-  dispensacion            Dispensacion           @relation(fields: [dispensacionId], references: [id], onDelete: Restrict)
-  registradoPor           Usuario                @relation(fields: [registradoPorId], references: [id], onDelete: Restrict)
-  documentoBase           DocumentoDispensacion  @relation("DocumentoBase", fields: [documentoBaseId], references: [id], onDelete: Restrict)
-  documentoFirmado        DocumentoDispensacion  @relation("DocumentoFirmado", fields: [documentoFirmadoId], references: [id], onDelete: Restrict)
-  imagenFirma             DocumentoDispensacion? @relation("ImagenFirma", fields: [imagenFirmaId], references: [id], onDelete: Restrict)
+  documentoFirmadoId      Int                   @unique
+  imagenFirmaId           Int?                  @unique
+
+  dispensacion     Dispensacion           @relation(fields: [dispensacionId], references: [id], onDelete: Restrict)
+  registradoPor    Usuario                @relation(fields: [registradoPorId], references: [id], onDelete: Restrict)
+  documentoBase    DocumentoDispensacion  @relation("DocumentoBase", fields: [documentoBaseId], references: [id], onDelete: Restrict)
+  documentoFirmado DocumentoDispensacion  @relation("DocumentoFirmado", fields: [documentoFirmadoId], references: [id], onDelete: Restrict)
+  imagenFirma      DocumentoDispensacion? @relation("ImagenFirma", fields: [imagenFirmaId], references: [id], onDelete: Restrict)
 
   @@unique([dispensacionId, version])
   @@map("soportes_dispensacion")
+}
+
+model CatalogoCie10 {
+  id          Int     @id @default(autoincrement())
+  codigo      String  @unique @db.VarChar(10)
+  nombre      String  @db.VarChar(500)
+  descripcion String? @db.Text
+  activo      Boolean @default(true)
+
+  aplicaSexo String? @db.VarChar(10)
+  edadMinima String? @db.VarChar(20)
+  edadMaxima String? @db.VarChar(20)
+
+  fuente    String   @default("SISPRO")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([nombre])
+  @@index([activo])
+  @@map("catalogo_cie10")
+}
+
+// Catálogo oficial IUM de SISPRO. Cada fila representa un IUM nivel I
+// consolidado desde sus presentaciones comerciales de origen.
+model CatalogoMedicamentosIUM {
+  id                         Int      @id @default(autoincrement())
+  codigoIumNivelI            String   @unique @db.VarChar(32)
+  principioActivo            String?  @db.VarChar(1000)
+  codigoPrincipioActivo      String?  @db.VarChar(500)
+  concentracion              String?  @db.VarChar(191)
+  formaFarmaceutica          String?  @db.VarChar(500)
+  codigoFormaFarmaceutica    String?  @db.VarChar(100)
+  viaAdministracion          String?  @db.VarChar(100)
+  presentacionFuente         String?  @db.Text
+  activo                     Boolean  @default(true)
+  registrosFuente            Int
+  registrosActivosFuente     Int
+  inconsistenciasFuente      Json?
+  fechaActualizacionFuente   String?  @db.VarChar(64)
+  fuente                     String   @default("SISPRO") @db.VarChar(191)
+  createdAt                  DateTime @default(now())
+  updatedAt                  DateTime @updatedAt
+
+  @@index([principioActivo(length: 191)])
+  @@index([formaFarmaceutica])
+  @@index([activo])
+  @@map("catalogo_medicamentos_ium")
 }
