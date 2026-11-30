@@ -1,4 +1,4 @@
-import { ArrowRight, Plus } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 
 import heroImage from "../../assets/hero-sistema007-nuevo.png";
 import "./Hero.css";
@@ -25,10 +25,6 @@ function Hero() {
       <div className="hero-content">
         <div className="hero-text">
           <div className="hero-label">
-            <span className="hero-label-icon">
-              <Plus size={14} strokeWidth={3} />
-            </span>
-
             <span>GESTIÓN CLÍNICA Y FARMACÉUTICA</span>
           </div>
 
