@@ -1,4 +1,7 @@
-import type { CreateFormulationData, CreatePatientDiagnosisData } from './formulations.service';
+import type {
+  CreateFormulationData,
+  CreatePatientDiagnosisData,
+} from "./formulations.service";
 
 export interface ClinicalHistoryPatient {
   id: number;
@@ -24,13 +27,40 @@ export interface ClinicalAttention {
   profesionalId: number;
   numeroIngreso: string;
   fechaAtencion: string;
+
+  // VALORACIÓN CLÍNICA
+
   motivoConsulta: string | null;
+  enfermedadActual: string | null;
   evolucion: string | null;
+  examenFisico: string | null;
   diagnostico: string | null;
+  planManejo: string | null;
   observaciones: string | null;
+
+  // SIGNOS VITALES
+
+  presionSistolica: number | null;
+  presionDiastolica: number | null;
+  frecuenciaCardiaca: number | null;
+  frecuenciaRespiratoria: number | null;
+  temperatura: string | number | null;
+  saturacionOxigeno: string | number | null;
+
+  // DATOS ANTROPOMÉTRICOS
+
+  peso: string | number | null;
+  talla: string | number | null;
+
+  // AUDITORÍA
+
   createdAt: string;
   updatedAt: string;
+
   profesional: ClinicalAttentionProfessional;
+
+  // DIAGNÓSTICOS ASOCIADOS
+
   diagnosticosPaciente: Array<{
     id: number;
     codigoCie10: string | null;
@@ -38,13 +68,21 @@ export interface ClinicalAttention {
     tipo: string;
     observaciones: string | null;
   }>;
+
+  // FORMULACIONES ASOCIADAS
+
   formulaciones: Array<{
     id: number;
     fechaFormulacion: string;
     vigenciaMeses: number;
     indicaciones: string | null;
     estado: string;
-    diagnosticoPaciente: { codigoCie10: string | null; nombre: string } | null;
+
+    diagnosticoPaciente: {
+      codigoCie10: string | null;
+      nombre: string;
+    } | null;
+
     medicamentos: Array<{
       id: number;
       medicamento: string;
@@ -78,12 +116,34 @@ export interface ClinicalHistoryResponse {
   historiaClinica: ClinicalHistory;
 }
 
+// SOLICITUD DE REGISTRO DE ATENCIÓN CLÍNICA
+
 export interface CreateClinicalAttentionRequest {
   pacienteId: number;
+
+  // Valoración clínica
+
   motivoConsulta: string;
+  enfermedadActual?: string;
   evolucion: string;
+  examenFisico?: string;
   diagnostico: string;
+  planManejo?: string;
   observaciones?: string;
+
+  // Signos vitales
+
+  presionSistolica?: number;
+  presionDiastolica?: number;
+  frecuenciaCardiaca?: number;
+  frecuenciaRespiratoria?: number;
+  temperatura?: number;
+  saturacionOxigeno?: number;
+
+  // Datos antropométricos
+
+  peso?: number;
+  talla?: number;
 }
 
 export interface CreateClinicalAttentionResponse {
@@ -92,21 +152,44 @@ export interface CreateClinicalAttentionResponse {
   atencionClinica: ClinicalAttention;
 }
 
+// REGISTRO INTEGRAL DE ATENCIÓN CLÍNICA
+
 export type CreateClinicalEncounterRequest = CreateClinicalAttentionRequest & {
-  formulacion: Omit<CreateFormulationData, 'atencionClinicaId' | 'diagnosticoPacienteId'>;
+  formulacion?: Omit<
+    CreateFormulationData,
+    "atencionClinicaId" | "diagnosticoPacienteId"
+  >;
 } & (
-  | { diagnosticoPacienteId: number; nuevoDiagnostico?: never }
-  | { nuevoDiagnostico: Omit<CreatePatientDiagnosisData, 'pacienteId' | 'atencionClinicaId'>; diagnosticoPacienteId?: never }
-);
+    | {
+        diagnosticoPacienteId: number;
+        nuevoDiagnostico?: never;
+      }
+    | {
+        nuevoDiagnostico: Omit<
+          CreatePatientDiagnosisData,
+          "pacienteId" | "atencionClinicaId"
+        >;
+        diagnosticoPacienteId?: never;
+      }
+  );
 
 export interface CreateClinicalEncounterResponse extends CreateClinicalAttentionResponse {
   diagnosticoPacienteId: number;
-  formulacion: { id: number; advertenciasValidacion: string[] };
+
+  formulacion: {
+    id: number;
+    advertenciasValidacion: string[];
+  } | null;
 }
 
-const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:3000").replace(/\/$/, "");
+// CONFIGURACIÓN DE LA API
 
-// Obtener el token JWT de la sesión actual.
+const API_URL = (
+  import.meta.env.VITE_API_URL || "http://localhost:3000"
+).replace(/\/$/, "");
+
+// OBTENER TOKEN JWT
+
 function getAuthHeaders(): Record<string, string> {
   const token = localStorage.getItem("token");
 
@@ -119,7 +202,8 @@ function getAuthHeaders(): Record<string, string> {
   };
 }
 
-// Procesar las respuestas del backend.
+// PROCESAR RESPUESTAS DEL BACKEND
+
 async function getResponseData(response: Response) {
   const data = await response.json();
 
@@ -136,7 +220,8 @@ async function getResponseData(response: Response) {
   return data;
 }
 
-// Consultar la historia clínica de un paciente.
+// CONSULTAR HISTORIA CLÍNICA DEL PACIENTE
+
 export async function getClinicalHistoryByPatient(
   patientId: number,
 ): Promise<ClinicalHistoryResponse> {
@@ -151,7 +236,8 @@ export async function getClinicalHistoryByPatient(
   return getResponseData(response);
 }
 
-// Registrar una nueva atención clínica.
+// REGISTRAR ATENCIÓN CLÍNICA
+
 export async function createClinicalAttention(
   attentionData: CreateClinicalAttentionRequest,
 ): Promise<CreateClinicalAttentionResponse> {
@@ -167,13 +253,19 @@ export async function createClinicalAttention(
   return getResponseData(response);
 }
 
+// REGISTRAR ATENCIÓN, DIAGNÓSTICO Y FORMULACIÓN OPCIONAL
+
 export async function createClinicalEncounter(
   encounter: CreateClinicalEncounterRequest,
 ): Promise<CreateClinicalEncounterResponse> {
   const response = await fetch(`${API_URL}/clinical-history/encounters`, {
-    method: 'POST',
-    headers: { ...getAuthHeaders(), 'Content-Type': 'application/json' },
+    method: "POST",
+    headers: {
+      ...getAuthHeaders(),
+      "Content-Type": "application/json",
+    },
     body: JSON.stringify(encounter),
   });
+
   return getResponseData(response);
 }

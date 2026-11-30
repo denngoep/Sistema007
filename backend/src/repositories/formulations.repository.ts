@@ -8,6 +8,40 @@ import { CreatePatientDiagnosisDto } from '../dto/create-patient-diagnosis.dto';
 export class FormulationsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
+  // NORMALIZAR CÓDIGOS CIE-10
+
+  private normalizeCie10Code(codigo: string): string {
+    return codigo.trim().replace(/\./g, '').toUpperCase();
+  }
+
+  // CONSULTAR DIAGNÓSTICO EN EL CATÁLOGO OFICIAL
+
+  findCatalogDiagnosisByCode(
+    codigoCie10: string,
+    tx?: Prisma.TransactionClient,
+  ) {
+    const codigo = this.normalizeCie10Code(codigoCie10);
+
+    return (tx ?? this.prisma).catalogoCie10.findFirst({
+      where: {
+        codigo,
+        activo: true,
+      },
+      select: {
+        id: true,
+        codigo: true,
+        nombre: true,
+        descripcion: true,
+        aplicaSexo: true,
+        edadMinima: true,
+        edadMaxima: true,
+        fuente: true,
+      },
+    });
+  }
+
+  // CONSULTAR ATENCIÓN CLÍNICA
+
   findClinicalCareById(
     atencionClinicaId: number,
     tx?: Prisma.TransactionClient,
@@ -35,6 +69,8 @@ export class FormulationsRepository {
     });
   }
 
+  // CONSULTAR DIAGNÓSTICO DEL PACIENTE
+
   findDiagnosisById(
     diagnosticoPacienteId: number,
     tx?: Prisma.TransactionClient,
@@ -59,6 +95,8 @@ export class FormulationsRepository {
       },
     });
   }
+
+  // CONSULTAR DIAGNÓSTICOS ACTIVOS
 
   findActiveDiagnosesByPatient(patientId: number) {
     return this.prisma.diagnosticoPaciente.findMany({
@@ -86,14 +124,27 @@ export class FormulationsRepository {
     });
   }
 
+  // VERIFICAR DIAGNÓSTICOS DUPLICADOS
+
   findDiagnosisByCodeAndPatient(
     patientId: number,
     codigoCie10: string,
     tx?: Prisma.TransactionClient,
   ) {
+    const normalizedCode = this.normalizeCie10Code(codigoCie10);
+
+    const formattedCode =
+      normalizedCode.length > 3
+        ? `${normalizedCode.slice(0, 3)}.${normalizedCode.slice(3)}`
+        : normalizedCode;
+
+    const possibleCodes = [...new Set([normalizedCode, formattedCode])];
+
     return (tx ?? this.prisma).diagnosticoPaciente.findFirst({
       where: {
-        codigoCie10: codigoCie10,
+        codigoCie10: {
+          in: possibleCodes,
+        },
         activo: true,
         historiaClinica: {
           pacienteId: patientId,
@@ -101,6 +152,8 @@ export class FormulationsRepository {
       },
     });
   }
+
+  // CONSULTAR PACIENTE
 
   findPatientById(patientId: number, tx?: Prisma.TransactionClient) {
     return (tx ?? this.prisma).paciente.findUnique({
@@ -123,6 +176,8 @@ export class FormulationsRepository {
     });
   }
 
+  // REGISTRAR DIAGNÓSTICO DEL PACIENTE
+
   createPatientDiagnosis(
     historiaClinicaId: number,
     createPatientDiagnosisDto: CreatePatientDiagnosisDto,
@@ -131,13 +186,21 @@ export class FormulationsRepository {
     return (tx ?? this.prisma).diagnosticoPaciente.create({
       data: {
         historiaClinicaId,
+
         atencionClinicaId: createPatientDiagnosisDto.atencionClinicaId,
+
         nombre: createPatientDiagnosisDto.nombre.trim(),
-        codigoCie10:
-          createPatientDiagnosisDto.codigoCie10?.trim().toUpperCase() || null,
+
+        codigoCie10: this.normalizeCie10Code(
+          createPatientDiagnosisDto.codigoCie10,
+        ),
+
         tipo: createPatientDiagnosisDto.tipo,
+
         requiereEsquema: createPatientDiagnosisDto.requiereEsquema ?? false,
+
         observaciones: createPatientDiagnosisDto.observaciones?.trim() || null,
+
         activo: true,
       },
       select: {
@@ -154,6 +217,8 @@ export class FormulationsRepository {
       },
     });
   }
+
+  // CONSULTAR FORMULACIONES VIGENTES
 
   findActiveFormulationsByPatient(patientId: number) {
     return this.prisma.formulacion.findMany({
@@ -197,6 +262,8 @@ export class FormulationsRepository {
     });
   }
 
+  // REGISTRAR FORMULACIÓN MÉDICA
+
   create(
     createFormulationDto: CreateFormulationDto,
     tx?: Prisma.TransactionClient,
@@ -204,19 +271,31 @@ export class FormulationsRepository {
     return (tx ?? this.prisma).formulacion.create({
       data: {
         atencionClinicaId: createFormulationDto.atencionClinicaId,
+
         diagnosticoPacienteId: createFormulationDto.diagnosticoPacienteId,
+
         vigenciaMeses: createFormulationDto.vigenciaMeses,
+
         indicaciones: createFormulationDto.indicaciones,
+
         medicamentos: {
           create: createFormulationDto.medicamentos.map((medicamento) => ({
             medicamento: medicamento.medicamento,
+
             concentracion: medicamento.concentracion,
+
             formaFarmaceutica: medicamento.formaFarmaceutica,
+
             dosis: medicamento.dosis,
+
             frecuencia: medicamento.frecuencia,
+
             duracion: medicamento.duracion,
+
             cantidad: medicamento.cantidad,
+
             viaAdministracion: medicamento.viaAdministracion,
+
             observaciones: medicamento.observaciones,
           })),
         },

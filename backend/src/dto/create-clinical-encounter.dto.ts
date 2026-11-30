@@ -1,21 +1,26 @@
 import { Type } from 'class-transformer';
+
 import {
-  IsDefined,
   IsInt,
   IsObject,
   Min,
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
+
 import { CreateClinicalAttentionDto } from './create-clinical-attention.dto';
 import { CreateFormulationContentDto } from './create-formulation.dto';
 import { CreatePatientDiagnosisContentDto } from './create-patient-diagnosis.dto';
 
 export class CreateClinicalEncounterDto extends CreateClinicalAttentionDto {
+  // Diagnóstico existente del paciente.
+
   @ValidateIf((_object, value) => value !== undefined)
   @IsInt()
   @Min(1)
   diagnosticoPacienteId?: number;
+
+  // Nuevo diagnóstico del paciente.
 
   @ValidateIf((_object, value) => value !== undefined)
   @IsObject()
@@ -23,9 +28,11 @@ export class CreateClinicalEncounterDto extends CreateClinicalAttentionDto {
   @Type(() => CreatePatientDiagnosisContentDto)
   nuevoDiagnostico?: CreatePatientDiagnosisContentDto;
 
-  @IsDefined()
+  // Formulación opcional según el criterio médico.
+
+  @ValidateIf((_object, value) => value !== undefined)
   @IsObject()
   @ValidateNested()
   @Type(() => CreateFormulationContentDto)
-  formulacion!: CreateFormulationContentDto;
+  formulacion?: CreateFormulationContentDto;
 }

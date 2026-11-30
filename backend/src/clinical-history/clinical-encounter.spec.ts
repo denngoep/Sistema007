@@ -148,6 +148,14 @@ describe('Atomic clinical encounter over HTTP', () => {
         };
         const tx = {
           usuario: { findUnique: () => Promise.resolve(professional) },
+          catalogoCie10: {
+            findFirst: () =>
+              Promise.resolve({
+                codigo: 'E11',
+                nombre: 'Diabetes',
+                activo: true,
+              }),
+          },
           paciente: {
             findUnique: () =>
               Promise.resolve({
@@ -181,6 +189,8 @@ describe('Atomic clinical encounter over HTTP', () => {
                 ...(staged.diagnoses.find((d) => d.id === where.id) ?? {
                   id: 50,
                   historiaClinicaId: diagnosisHistory,
+                  nombre: 'Diabetes',
+                  codigoCie10: 'E11',
                   activo: diagnosisActive,
                   requiereEsquema: requiresScheme,
                 }),

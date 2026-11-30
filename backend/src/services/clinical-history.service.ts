@@ -1,4 +1,5 @@
 import type { Prisma } from '../generated/prisma/client';
+
 import {
   BadRequestException,
   ForbiddenException,
@@ -14,6 +15,8 @@ export class ClinicalHistoryService {
   constructor(
     private readonly clinicalHistoryRepository: ClinicalHistoryRepository,
   ) {}
+
+  // CONSULTAR HISTORIA CLÍNICA
 
   async getClinicalHistoryByPatientId(pacienteId: number) {
     const clinicalHistory =
@@ -32,6 +35,8 @@ export class ClinicalHistoryService {
     return clinicalHistory;
   }
 
+  // REGISTRAR ATENCIÓN CLÍNICA
+
   async createClinicalAttention(
     createClinicalAttentionDto: CreateClinicalAttentionDto,
     profesionalId: number,
@@ -40,16 +45,31 @@ export class ClinicalHistoryService {
     const {
       pacienteId,
       motivoConsulta,
+      enfermedadActual,
       evolucion,
+      examenFisico,
       diagnostico,
+      planManejo,
       observaciones,
+      presionSistolica,
+      presionDiastolica,
+      frecuenciaCardiaca,
+      frecuenciaRespiratoria,
+      temperatura,
+      saturacionOxigeno,
+      peso,
+      talla,
     } = createClinicalAttentionDto;
+
+    // VALIDAR PROFESIONAL AUTENTICADO
 
     if (!Number.isSafeInteger(profesionalId) || profesionalId <= 0) {
       throw new ForbiddenException(
         'No se pudo identificar al profesional autenticado',
       );
     }
+
+    // VALIDAR PACIENTE
 
     const clinicalHistory =
       await this.clinicalHistoryRepository.findByPatientId(pacienteId, tx);
@@ -68,6 +88,8 @@ export class ClinicalHistoryService {
       throw new BadRequestException('El paciente se encuentra inactivo');
     }
 
+    // VALIDAR AUTORIZACIÓN DEL MÉDICO
+
     const professional =
       await this.clinicalHistoryRepository.findProfessionalById(
         profesionalId,
@@ -84,24 +106,46 @@ export class ClinicalHistoryService {
       );
     }
 
-    // Buscar la última atención clínica registrada.
+    // VALIDAR PRESIÓN ARTERIAL
+
+    const hasSystolic = presionSistolica != null;
+    const hasDiastolic = presionDiastolica != null;
+
+    if (hasSystolic !== hasDiastolic) {
+      throw new BadRequestException(
+        'Debe registrar ambos valores de presión arterial o dejar ambos campos vacíos',
+      );
+    }
+
+    if (
+      presionSistolica != null &&
+      presionDiastolica != null &&
+      presionSistolica < presionDiastolica
+    ) {
+      throw new BadRequestException(
+        'La presión sistólica no puede ser inferior a la presión diastólica. Verifique la medición registrada',
+      );
+    }
+
+    // GENERAR CONSECUTIVO DE INGRESO
+
     const lastAttention =
       await this.clinicalHistoryRepository.findLastClinicalAttention(tx);
 
     let nextAdmissionNumber = 1;
 
     /*
-     * Permite continuar el consecutivo aunque existan
-     * registros antiguos como:
+     * Compatible con números históricos:
      *
      * ING-2026-001
      * ING-2026-002
      *
-     * También funciona con el nuevo formato:
+     * Y con el formato actual:
      *
      * 00003
      * 00004
      */
+
     if (lastAttention) {
       const match = lastAttention.numeroIngreso.match(/(\d+)$/);
 
@@ -114,11 +158,10 @@ export class ClinicalHistoryService {
       }
     }
 
-    // Convertir el consecutivo al formato de 5 dígitos.
-    // Ejemplo: 3 -> 00003
     const numeroIngreso = nextAdmissionNumber.toString().padStart(5, '0');
 
-    // Validación adicional para evitar números duplicados.
+    // VALIDAR QUE EL INGRESO NO EXISTA
+
     const existingAttention =
       await this.clinicalHistoryRepository.findAttentionByAdmissionNumber(
         numeroIngreso,
@@ -131,16 +174,31 @@ export class ClinicalHistoryService {
       );
     }
 
+    // REGISTRAR ATENCIÓN Y VALORACIÓN CLÍNICA
+
     const attention =
       await this.clinicalHistoryRepository.createClinicalAttention(
         clinicalHistory.historiaClinica.id,
         profesionalId,
         numeroIngreso,
-        motivoConsulta,
-        evolucion,
-        diagnostico,
-        observaciones,
+        motivoConsulta.trim(),
+        evolucion.trim(),
+        diagnostico.trim(),
+        observaciones?.trim() || undefined,
         tx,
+        {
+          enfermedadActual,
+          examenFisico,
+          planManejo,
+          presionSistolica,
+          presionDiastolica,
+          frecuenciaCardiaca,
+          frecuenciaRespiratoria,
+          temperatura,
+          saturacionOxigeno,
+          peso,
+          talla,
+        },
       );
 
     return {

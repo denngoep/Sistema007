@@ -1,0 +1,575 @@
+/* ==========================================
+   SISTEMA 007 - CONSULTA CLÍNICA MODAL
+   ========================================== */
+
+.clinical-detail-modal {
+  --modal-surface: var(--s007-surface, #ffffff);
+  --modal-background: var(--s007-header, #f8fafc);
+  --modal-text: var(--s007-text, #17324d);
+  --modal-heading: var(--s007-heading, #062b55);
+  --modal-muted: var(--s007-muted, #718492);
+  --modal-border: var(--s007-border, #dce4ee);
+  --modal-control: var(--s007-control, #ffffff);
+  --modal-accent: #08717d;
+  --modal-selected: #eaf9fa;
+  --modal-selected-border: #bfe1e4;
+
+  position: fixed;
+  inset: 0;
+  width: min(1120px, calc(100vw - 48px));
+  max-width: none;
+  max-height: 90dvh;
+  padding: 0;
+  margin: auto;
+  border: 1px solid var(--modal-border);
+  border-radius: 10px;
+  background: var(--modal-surface);
+  color: var(--modal-text);
+  font-family: inherit;
+  font-size: 12px;
+  overflow: hidden;
+  box-shadow: 0 24px 80px rgb(0 0 0 / 25%);
+}
+
+.clinical-detail-modal::backdrop {
+  background: rgb(4 15 28 / 68%);
+  backdrop-filter: blur(3px);
+}
+
+.clinical-detail-modal *,
+.clinical-detail-modal *::before,
+.clinical-detail-modal *::after {
+  box-sizing: border-box;
+}
+
+/* MODO OSCURO */
+
+html[data-theme="dark"] .clinical-detail-modal {
+  --modal-surface: var(--s007-surface, #20384d);
+  --modal-background: var(--s007-header, #172e43);
+  --modal-text: var(--s007-text, #e2e8f0);
+  --modal-heading: var(--s007-heading, #f1f5f9);
+  --modal-muted: var(--s007-muted, #aec2d4);
+  --modal-border: var(--s007-border, #456278);
+  --modal-control: var(--s007-control, #284359);
+  --modal-accent: #8ddde4;
+  --modal-selected: #174c5c;
+  --modal-selected-border: #397786;
+
+  color-scheme: dark;
+}
+
+/* ESTRUCTURA PRINCIPAL */
+
+.clinical-modal-container {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(90dvh - 2px);
+  min-width: 0;
+  min-height: 0;
+}
+
+/* ENCABEZADO */
+
+.clinical-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--modal-border);
+  background: var(--modal-surface);
+  flex-shrink: 0;
+}
+
+.clinical-modal-heading {
+  min-width: 0;
+}
+
+.clinical-detail-modal .clinical-modal-eyebrow {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--modal-accent);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+}
+
+.clinical-detail-modal .clinical-modal-heading h2 {
+  margin: 0;
+  color: var(--modal-heading);
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.clinical-detail-modal .clinical-modal-heading p {
+  margin: 4px 0 0;
+  color: var(--modal-muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.clinical-detail-modal .clinical-modal-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid var(--modal-border);
+  border-radius: 6px;
+  background: var(--modal-control);
+  color: var(--modal-heading);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.clinical-detail-modal .clinical-modal-close svg {
+  width: 16px;
+  height: 16px;
+}
+
+.clinical-detail-modal .clinical-modal-close:hover {
+  background: var(--modal-background);
+}
+
+/* INFORMACIÓN DEL PACIENTE */
+
+.clinical-modal-patient {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr 0.8fr 1fr;
+  gap: 10px;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--modal-border);
+  background: var(--modal-background);
+  flex-shrink: 0;
+}
+
+.clinical-modal-patient > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.clinical-detail-modal .clinical-modal-patient span {
+  color: var(--modal-muted);
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.clinical-detail-modal .clinical-modal-patient strong {
+  color: var(--modal-heading);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+/* CONTENIDO */
+
+.clinical-modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  padding: 14px 18px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* PESTAÑAS */
+
+.clinical-modal-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+
+  display: flex;
+  gap: 5px;
+  padding: 4px;
+  margin-bottom: 12px;
+  background: var(--modal-background);
+  border: 1px solid var(--modal-border);
+  border-radius: 7px;
+}
+
+.clinical-detail-modal .clinical-modal-tab {
+  flex: 1;
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--modal-text);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.clinical-detail-modal .clinical-modal-tab.active {
+  border-color: var(--modal-selected-border);
+  background: var(--modal-selected);
+  color: var(--modal-accent);
+  font-weight: 600;
+}
+
+.clinical-detail-modal .clinical-modal-tab:hover {
+  background: var(--modal-selected);
+}
+
+/* INFORMACIÓN CLÍNICA EN COLUMNAS */
+
+.clinical-modal-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.clinical-modal-grid .full-width {
+  grid-column: 1 / -1;
+}
+
+.clinical-modal-data {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--modal-border);
+  border-radius: 7px;
+  background: var(--modal-background);
+}
+
+.clinical-detail-modal .clinical-modal-data > span {
+  color: var(--modal-muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.clinical-detail-modal .clinical-modal-data p {
+  margin: 0;
+  color: var(--modal-text);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* DIAGNÓSTICO */
+
+.clinical-modal-diagnosis {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--modal-selected-border);
+  border-left: 3px solid #08717d;
+  border-radius: 7px;
+  background: var(--modal-selected);
+}
+
+.clinical-detail-modal .clinical-modal-diagnosis > span {
+  color: var(--modal-accent);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.clinical-detail-modal .clinical-modal-diagnosis strong {
+  color: var(--modal-heading);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.clinical-detail-modal .clinical-modal-diagnosis p {
+  margin: 4px 0 0;
+  color: var(--modal-text);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* SIGNOS VITALES */
+
+.clinical-modal-vitals {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.clinical-modal-vital {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  min-height: 72px;
+  padding: 10px 12px;
+  border: 1px solid var(--modal-border);
+  border-radius: 7px;
+  background: var(--modal-background);
+}
+
+.clinical-detail-modal .clinical-modal-vital span {
+  color: var(--modal-muted);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+.clinical-detail-modal .clinical-modal-vital strong {
+  color: var(--modal-heading);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.clinical-modal-vital.imc {
+  border-color: var(--modal-selected-border);
+  background: var(--modal-selected);
+}
+
+.clinical-detail-modal .clinical-modal-vital.imc strong {
+  color: var(--modal-accent);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.clinical-detail-modal .clinical-modal-vital.imc span:last-child {
+  font-size: 10px;
+}
+
+/* FORMULACIONES */
+
+.clinical-modal-prescriptions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.clinical-modal-prescription {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--modal-border);
+  border-radius: 7px;
+  background: var(--modal-background);
+}
+
+.clinical-detail-modal .clinical-modal-prescription h3 {
+  margin: 0 0 10px;
+  color: var(--modal-heading);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.clinical-modal-prescription-meta {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.clinical-modal-prescription-meta > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.clinical-detail-modal .clinical-modal-prescription-meta span {
+  color: var(--modal-muted);
+  font-size: 11px;
+}
+
+.clinical-detail-modal .clinical-modal-prescription-meta strong {
+  color: var(--modal-heading);
+  font-size: 12px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+/* TABLA DE MEDICAMENTOS */
+
+.clinical-modal-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--modal-border);
+  border-radius: 7px;
+}
+
+.clinical-modal-table {
+  width: 100%;
+  min-width: 650px;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 12px;
+}
+
+.clinical-detail-modal .clinical-modal-table th {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--modal-border);
+  background: var(--modal-control);
+  color: var(--modal-heading);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.clinical-detail-modal .clinical-modal-table td {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--modal-border);
+  background: var(--modal-surface);
+  color: var(--modal-text);
+  font-size: 12px;
+  font-weight: 400;
+  vertical-align: top;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.clinical-detail-modal .clinical-modal-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.clinical-detail-modal .clinical-modal-table strong {
+  display: block;
+  color: var(--modal-heading);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.clinical-detail-modal .clinical-modal-table small {
+  display: block;
+  margin-top: 3px;
+  color: var(--modal-muted);
+  font-size: 11px;
+}
+
+/* ESTADO VACÍO */
+
+.clinical-detail-modal .clinical-modal-empty {
+  padding: 20px 12px;
+  border: 1px dashed var(--modal-border);
+  border-radius: 7px;
+  background: var(--modal-background);
+  color: var(--modal-muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+/* PIE DE LA VENTANA */
+
+.clinical-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 18px;
+  border-top: 1px solid var(--modal-border);
+  background: var(--modal-surface);
+  flex-shrink: 0;
+}
+
+.clinical-detail-modal .clinical-modal-footer span {
+  color: var(--modal-muted);
+  font-size: 11px;
+}
+
+.clinical-detail-modal .clinical-modal-close-button {
+  min-height: 34px;
+  padding: 7px 14px;
+  border: 1px solid #08717d;
+  border-radius: 6px;
+  background: #08717d;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.clinical-detail-modal .clinical-modal-close-button:hover {
+  background: #065b65;
+}
+
+.clinical-detail-modal button:focus-visible {
+  outline: 2px solid var(--modal-accent);
+  outline-offset: 2px;
+}
+
+/* PANTALLAS MEDIANAS */
+
+@media (max-width: 850px) {
+  .clinical-modal-patient {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .clinical-modal-vitals {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .clinical-modal-prescription-meta {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* PANTALLAS PEQUEÑAS */
+
+@media (max-width: 600px) {
+  .clinical-detail-modal {
+    width: calc(100vw - 16px);
+    max-height: 96dvh;
+    border-radius: 8px;
+  }
+
+  .clinical-modal-container {
+    max-height: calc(96dvh - 2px);
+  }
+
+  .clinical-modal-header,
+  .clinical-modal-patient,
+  .clinical-modal-body,
+  .clinical-modal-footer {
+    padding: 10px;
+  }
+
+  .clinical-modal-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .clinical-modal-tabs {
+    overflow-x: auto;
+  }
+
+  .clinical-detail-modal .clinical-modal-tab {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  .clinical-modal-footer {
+    flex-wrap: wrap;
+  }
+
+  .clinical-detail-modal .clinical-modal-heading h2 {
+    font-size: 15px;
+  }
+
+  .clinical-modal-vital {
+    min-height: 64px;
+    padding: 10px;
+  }
+}
+
+@media (max-width: 380px) {
+  .clinical-modal-patient,
+  .clinical-modal-vitals,
+  .clinical-modal-prescription-meta {
+    grid-template-columns: 1fr;
+  }
+}

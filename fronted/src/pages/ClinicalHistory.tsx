@@ -1,25 +1,31 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
-import {
-  createClinicalEncounter,
-  getClinicalHistoryByPatient,
-} from "../services/clinical-history.service";
+import { getClinicalHistoryByPatient } from "../services/clinical-history.service";
 
 import {
   getActiveDiagnosesByPatient,
   getActiveFormulationsByPatient,
 } from "../services/formulations.service";
 
-import type { ClinicalHistoryResponse } from "../services/clinical-history.service";
+import type {
+  ClinicalHistoryResponse,
+  ClinicalAttention,
+} from "../services/clinical-history.service";
+
 import type {
   FormulationMedication,
   PatientDiagnosis,
 } from "../services/formulations.service";
 
-import "../styles/ClinicalHistory.css";
-import { validateMedication } from "../validation/medication-validation";
+import ClinicalAttentionForm from "../components/clinical/ClinicalAttentionForm";
+import ClinicalDetailModal from "../components/clinical/ClinicalDetailModal";
+
 import { canRegisterClinicalAttention } from "../validation/clinical-access";
+
+import "../styles/ClinicalHistory.css";
+
+// INTERFACES
 
 interface FormulationDiagnosis {
   id: number;
@@ -76,52 +82,514 @@ interface ActiveFormulationsResponse {
   formulaciones: ActiveFormulation[];
 }
 
-interface MedicationForm {
-  medicamento: string;
-  concentracion: string;
-  formaFarmaceutica: string;
-  dosis: string;
-  frecuencia: string;
-  duracion: string;
-  cantidad: string;
-  viaAdministracion: string;
-  observaciones: string;
+type DetailTab = "summary" | "vitals" | "prescriptions";
+
+type PrescriptionDetail = {
+  id: number;
+  fechaFormulacion: string;
+  vigenciaMeses: number;
+  indicaciones?: string | null;
+  estado: string;
+  fechaVencimiento?: string;
+  diagnosticoPaciente?: {
+    codigoCie10: string | null;
+    nombre: string;
+  } | null;
+
+  medicamentos: Array<{
+    id: number;
+    medicamento: string;
+    concentracion?: string | null;
+    formaFarmaceutica?: string | null;
+    dosis: string;
+    frecuencia: string;
+    duracion?: string | null;
+    cantidad: number;
+    viaAdministracion?: string | null;
+    observaciones?: string | null;
+  }>;
+};
+
+// FUNCIONES AUXILIARES
+
+const formatDate = (date?: string | null) => {
+  if (!date) {
+    return "No registrada";
+  }
+
+  const parsedDate = new Date(date);
+
+  if (Number.isNaN(parsedDate.getTime())) {
+    return date;
+  }
+
+  return parsedDate.toLocaleDateString("es-CO", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    timeZone: "UTC",
+  });
+};
+
+const formatRole = (role?: string | null) => {
+  const roles: Record<string, string> = {
+    ADMINISTRADOR: "Administrador",
+    MEDICO: "Médico",
+    ENFERMERO: "Enfermería",
+    AUXILIAR_ENFERMERIA: "Auxiliar de enfermería",
+    RECEPCION_ADMISIONES: "Recepción y admisiones",
+    REGENTE_FARMACIA: "Regente de farmacia",
+    AUXILIAR_FARMACIA: "Auxiliar de farmacia",
+    QUIMICO_FARMACEUTICO: "Químico farmacéutico",
+  };
+
+  return role ? roles[role] || role : "No registrado";
+};
+
+const calculateAge = (birthDate: string) => {
+  const birth = new Date(birthDate);
+  const today = new Date();
+
+  if (Number.isNaN(birth.getTime()) || birth.getTime() > today.getTime()) {
+    return null;
+  }
+
+  let age = today.getFullYear() - birth.getUTCFullYear();
+
+  const monthDifference = today.getMonth() - birth.getUTCMonth();
+
+  if (
+    monthDifference < 0 ||
+    (monthDifference === 0 && today.getDate() < birth.getUTCDate())
+  ) {
+    age--;
+  }
+
+  return age >= 0 ? age : null;
+};
+
+const calculateImc = (
+  peso?: string | number | null,
+  talla?: string | number | null,
+) => {
+  if (peso == null || talla == null) {
+    return null;
+  }
+
+  const weight = Number(peso);
+  const height = Number(talla) / 100;
+
+  if (
+    !Number.isFinite(weight) ||
+    !Number.isFinite(height) ||
+    weight <= 0 ||
+    height <= 0
+  ) {
+    return null;
+  }
+
+  return (weight / (height * height)).toFixed(2);
+};
+
+const formatMeasurement = (
+  value: string | number | null | undefined,
+  unit: string,
+) => {
+  if (value === null || value === undefined || value === "") {
+    return "No registrado";
+  }
+
+  const number = Number(value);
+
+  if (!Number.isFinite(number)) {
+    return "No registrado";
+  }
+
+  return `${number.toLocaleString("es-CO", {
+    maximumFractionDigits: 2,
+  })} ${unit}`;
+};
+
+const formatDiagnosisType = (type?: string) => {
+  const types: Record<string, string> = {
+    AGUDO: "Agudo",
+    CRONICO: "Crónico",
+    OTRO: "Otro",
+  };
+
+  return type ? types[type] || type : "";
+};
+
+// CAMPO DE INFORMACIÓN CLÍNICA
+
+function ClinicalDataField({
+  label,
+  value,
+  fullWidth = false,
+}: {
+  label: string;
+  value?: string | null;
+  fullWidth?: boolean;
+}) {
+  return (
+    <div
+      className={
+        fullWidth ? "clinical-modal-data full-width" : "clinical-modal-data"
+      }
+    >
+      <span>{label}</span>
+
+      <p>{value || "No registrado"}</p>
+    </div>
+  );
 }
 
-type DiagnosisType = "AGUDO" | "CRONICO" | "OTRO";
+// DETALLE DE FORMULACIÓN MÉDICA
 
-interface PendingDiagnosis {
-  codigoCie10: string;
-  nombre: string;
-  tipo: DiagnosisType;
-  requiereEsquema: boolean;
-  observaciones?: string;
+function PrescriptionDetailContent({
+  formulation,
+}: {
+  formulation: PrescriptionDetail;
+}) {
+  return (
+    <article className="clinical-modal-prescription">
+      <h3>Formulación #{formulation.id}</h3>
+
+      <div className="clinical-modal-prescription-meta">
+        <div>
+          <span>Fecha de formulación</span>
+
+          <strong>{formatDate(formulation.fechaFormulacion)}</strong>
+        </div>
+
+        <div>
+          <span>Vigencia</span>
+
+          <strong>
+            {formulation.vigenciaMeses}{" "}
+            {formulation.vigenciaMeses === 1 ? "mes" : "meses"}
+          </strong>
+        </div>
+
+        <div>
+          <span>Estado registrado</span>
+
+          <strong>{formulation.estado}</strong>
+        </div>
+
+        {formulation.fechaVencimiento && (
+          <div>
+            <span>Fecha de vencimiento</span>
+
+            <strong>{formatDate(formulation.fechaVencimiento)}</strong>
+          </div>
+        )}
+      </div>
+
+      <div className="clinical-modal-grid" style={{ marginBottom: "14px" }}>
+        {formulation.diagnosticoPaciente && (
+          <div className="clinical-modal-diagnosis">
+            <span>Diagnóstico asociado</span>
+
+            <strong>
+              {formulation.diagnosticoPaciente.codigoCie10
+                ? `${formulation.diagnosticoPaciente.codigoCie10} — `
+                : ""}
+
+              {formulation.diagnosticoPaciente.nombre}
+            </strong>
+          </div>
+        )}
+
+        <ClinicalDataField
+          label="Indicaciones generales"
+          value={formulation.indicaciones || "Sin indicaciones registradas"}
+          fullWidth
+        />
+      </div>
+
+      {formulation.medicamentos.length === 0 ? (
+        <div className="clinical-modal-empty">
+          No hay medicamentos registrados en esta formulación.
+        </div>
+      ) : (
+        <div className="clinical-modal-table-wrapper">
+          <table className="clinical-modal-table">
+            <thead>
+              <tr>
+                <th>Medicamento</th>
+                <th>Dosis</th>
+                <th>Frecuencia</th>
+                <th>Duración</th>
+                <th>Cantidad</th>
+                <th>Vía</th>
+                <th>Observaciones</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              {formulation.medicamentos.map((medication) => (
+                <tr key={medication.id}>
+                  <td>
+                    <strong>{medication.medicamento}</strong>
+
+                    <small>
+                      {medication.concentracion || ""}
+
+                      {medication.formaFarmaceutica
+                        ? ` · ${medication.formaFarmaceutica}`
+                        : ""}
+                    </small>
+                  </td>
+
+                  <td>{medication.dosis}</td>
+
+                  <td>{medication.frecuencia}</td>
+
+                  <td>{medication.duracion || "—"}</td>
+
+                  <td>{medication.cantidad}</td>
+
+                  <td>{medication.viaAdministracion || "—"}</td>
+
+                  <td>{medication.observaciones || "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </article>
+  );
 }
 
-const emptyMedication = (): MedicationForm => ({
-  medicamento: "",
-  concentracion: "",
-  formaFarmaceutica: "",
-  dosis: "",
-  frecuencia: "",
-  duracion: "",
-  cantidad: "1",
-  viaAdministracion: "",
-  observaciones: "",
-});
+// CONTENIDO DE LA CONSULTA DE ATENCIÓN CLÍNICA
+
+function ClinicalAttentionDetail({
+  attention,
+}: {
+  attention: ClinicalAttention;
+}) {
+  const [activeTab, setActiveTab] = useState<DetailTab>("summary");
+
+  const associatedDiagnoses = attention.diagnosticosPaciente ?? [];
+
+  const associatedFormulations = attention.formulaciones ?? [];
+
+  const formulationDiagnosis = associatedFormulations.find(
+    (formulation) => formulation.diagnosticoPaciente,
+  )?.diagnosticoPaciente;
+
+  const imc = calculateImc(attention.peso, attention.talla);
+
+  const bloodPressure =
+    attention.presionSistolica != null && attention.presionDiastolica != null
+      ? `${attention.presionSistolica}/${attention.presionDiastolica} mmHg`
+      : "No registrada";
+
+  const vitalSigns = [
+    {
+      label: "Presión arterial",
+      value: bloodPressure,
+    },
+    {
+      label: "Frecuencia cardíaca",
+      value: formatMeasurement(attention.frecuenciaCardiaca, "lpm"),
+    },
+    {
+      label: "Frecuencia respiratoria",
+      value: formatMeasurement(attention.frecuenciaRespiratoria, "rpm"),
+    },
+    {
+      label: "Temperatura corporal",
+      value: formatMeasurement(attention.temperatura, "°C"),
+    },
+    {
+      label: "Saturación de oxígeno",
+      value: formatMeasurement(attention.saturacionOxigeno, "%"),
+    },
+    {
+      label: "Peso corporal",
+      value: formatMeasurement(attention.peso, "kg"),
+    },
+    {
+      label: "Talla",
+      value: formatMeasurement(attention.talla, "cm"),
+    },
+    {
+      label: "Índice de masa corporal",
+      value: imc ? `${imc} kg/m²` : "No calculado",
+      highlight: true,
+    },
+  ];
+
+  const tabs: {
+    id: DetailTab;
+    label: string;
+  }[] = [
+    {
+      id: "summary",
+      label: "Resumen clínico",
+    },
+    {
+      id: "vitals",
+      label: "Signos vitales",
+    },
+    {
+      id: "prescriptions",
+      label: `Formulaciones (${associatedFormulations.length})`,
+    },
+  ];
+
+  return (
+    <>
+      {/* NAVEGACIÓN */}
+
+      <nav
+        className="clinical-modal-tabs"
+        aria-label="Detalle de la atención clínica"
+      >
+        {tabs.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            className={
+              activeTab === tab.id
+                ? "clinical-modal-tab active"
+                : "clinical-modal-tab"
+            }
+            aria-pressed={activeTab === tab.id}
+            onClick={() => setActiveTab(tab.id)}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </nav>
+
+      {/* RESUMEN CLÍNICO */}
+
+      {activeTab === "summary" && (
+        <div className="clinical-modal-grid">
+          <ClinicalDataField
+            label="Motivo de consulta"
+            value={attention.motivoConsulta}
+          />
+
+          <ClinicalDataField
+            label="Enfermedad actual"
+            value={attention.enfermedadActual}
+          />
+
+          <ClinicalDataField
+            label="Examen físico"
+            value={attention.examenFisico}
+          />
+
+          <ClinicalDataField
+            label="Evolución clínica"
+            value={attention.evolucion}
+          />
+
+          <div className="clinical-modal-diagnosis">
+            <span>Diagnóstico clínico</span>
+
+            {associatedDiagnoses.length > 0 ? (
+              associatedDiagnoses.map((diagnosis) => (
+                <div key={diagnosis.id}>
+                  <strong>
+                    {diagnosis.codigoCie10 ? `${diagnosis.codigoCie10} — ` : ""}
+
+                    {diagnosis.nombre}
+                  </strong>
+
+                  {diagnosis.tipo && (
+                    <p>Tipo: {formatDiagnosisType(diagnosis.tipo)}</p>
+                  )}
+
+                  {diagnosis.observaciones && <p>{diagnosis.observaciones}</p>}
+                </div>
+              ))
+            ) : (
+              <strong>
+                {formulationDiagnosis?.codigoCie10
+                  ? `${formulationDiagnosis.codigoCie10} — `
+                  : ""}
+
+                {attention.diagnostico ||
+                  formulationDiagnosis?.nombre ||
+                  "No registrado"}
+              </strong>
+            )}
+          </div>
+
+          <ClinicalDataField
+            label="Plan de manejo"
+            value={attention.planManejo}
+          />
+
+          <ClinicalDataField
+            label="Observaciones finales"
+            value={attention.observaciones || "Sin observaciones registradas"}
+          />
+        </div>
+      )}
+
+      {/* SIGNOS VITALES */}
+
+      {activeTab === "vitals" && (
+        <div className="clinical-modal-vitals">
+          {vitalSigns.map((vital) => (
+            <div
+              key={vital.label}
+              className={
+                vital.highlight
+                  ? "clinical-modal-vital imc"
+                  : "clinical-modal-vital"
+              }
+            >
+              <span>{vital.label}</span>
+
+              <strong>{vital.value}</strong>
+
+              {vital.highlight && (
+                <span>Calculado a partir del peso y la talla.</span>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* FORMULACIONES ASOCIADAS */}
+
+      {activeTab === "prescriptions" && (
+        <div className="clinical-modal-prescriptions">
+          {associatedFormulations.length === 0 ? (
+            <div className="clinical-modal-empty">
+              Esta atención no tiene formulaciones médicas asociadas.
+            </div>
+          ) : (
+            associatedFormulations.map((formulation) => (
+              <PrescriptionDetailContent
+                key={formulation.id}
+                formulation={formulation}
+              />
+            ))
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
+// PÁGINA PRINCIPAL
 
 function ClinicalHistory() {
-  const canRegisterAttention = canRegisterClinicalAttention(localStorage.getItem("user"));
-  const isAdministrator = (() => {
-    try {
-      return JSON.parse(localStorage.getItem("user") || "{}").rol === "ADMINISTRADOR";
-    } catch {
-      return false;
-    }
-  })();
-  const canPreviewAttentionForm = canRegisterAttention || isAdministrator;
   const navigate = useNavigate();
   const { patientId } = useParams();
+
+  const canRegisterAttention = canRegisterClinicalAttention(
+    localStorage.getItem("user"),
+  );
 
   const [data, setData] = useState<ClinicalHistoryResponse | null>(null);
 
@@ -132,57 +600,29 @@ function ClinicalHistory() {
     [],
   );
 
-  const [diagnosticoPacienteId, setDiagnosticoPacienteId] = useState("");
+  // VENTANAS DE CONSULTA
 
-  const [pendingDiagnosis, setPendingDiagnosis] =
-    useState<PendingDiagnosis | null>(null);
+  const [selectedAttention, setSelectedAttention] =
+    useState<ClinicalAttention | null>(null);
 
-  const [expandedFormulationId, setExpandedFormulationId] = useState<
-    number | null
-  >(null);
-  const [expandedAttentionId, setExpandedAttentionId] = useState<number | null>(null);
+  const [selectedFormulation, setSelectedFormulation] =
+    useState<ActiveFormulation | null>(null);
+
+  // ESTADOS GENERALES
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   const [showAttentionForm, setShowAttentionForm] = useState(false);
 
-  const [motivoConsulta, setMotivoConsulta] = useState("");
-  const [evolucion, setEvolucion] = useState("");
-  const [diagnostico, setDiagnostico] = useState("");
-  const [observacionesAtencion, setObservacionesAtencion] = useState("");
-
-  const [vigenciaMeses, setVigenciaMeses] = useState("1");
-  const [indicaciones, setIndicaciones] = useState("");
-
-  const [medicamentos, setMedicamentos] = useState<MedicationForm[]>([
-    emptyMedication(),
-  ]);
-
-  const [savingAttention, setSavingAttention] = useState(false);
-  const [attentionError, setAttentionError] = useState("");
   const [attentionSuccess, setAttentionSuccess] = useState("");
 
-  const [showNewDiagnosisForm, setShowNewDiagnosisForm] = useState(false);
-
-  const [newDiagnosisCode, setNewDiagnosisCode] = useState("");
-  const [newDiagnosisName, setNewDiagnosisName] = useState("");
-
-  const [newDiagnosisType, setNewDiagnosisType] =
-    useState<DiagnosisType>("AGUDO");
-
-  const [newDiagnosisRequiresScheme, setNewDiagnosisRequiresScheme] =
-    useState(false);
-
-  const [newDiagnosisObservations, setNewDiagnosisObservations] = useState("");
-
-  const [diagnosisError, setDiagnosisError] = useState("");
-  const [, setDiagnosisSuccess] = useState("");
+  // CONSULTAR HISTORIA CLÍNICA
 
   const loadClinicalHistory = useCallback(async () => {
     const id = Number(patientId);
 
-    if (!patientId || Number.isNaN(id)) {
+    if (!patientId || !Number.isSafeInteger(id) || id < 1) {
       setError("El paciente seleccionado no es válido");
       setLoading(false);
       return;
@@ -202,12 +642,12 @@ function ClinicalHistory() {
       setData(clinicalHistoryResponse);
       setFormulations(formulationsResponse);
       setPatientDiagnoses(diagnosesResponse.diagnosticos);
-    } catch (error) {
-      if (error instanceof Error) {
-        setError(error.message);
-      } else {
-        setError("No fue posible consultar la historia clínica");
-      }
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "No fue posible consultar la historia clínica",
+      );
     } finally {
       setLoading(false);
     }
@@ -215,6 +655,11 @@ function ClinicalHistory() {
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
+      setShowAttentionForm(false);
+      setAttentionSuccess("");
+      setSelectedAttention(null);
+      setSelectedFormulation(null);
+
       void loadClinicalHistory();
     }, 0);
 
@@ -223,317 +668,47 @@ function ClinicalHistory() {
     };
   }, [loadClinicalHistory]);
 
-  const formatDate = (date?: string | null) => {
-    if (!date) {
-      return "No registrada";
-    }
-
-    const parsedDate = new Date(date);
-
-    if (Number.isNaN(parsedDate.getTime())) {
-      return date;
-    }
-
-    return parsedDate.toLocaleDateString("es-CO", {
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      timeZone: "UTC",
-    });
-  };
-
-  const toggleFormulation = (formulationId: number) => {
-    setExpandedFormulationId((currentId) =>
-      currentId === formulationId ? null : formulationId,
-    );
-  };
-
-  const clearNewDiagnosisFields = () => {
-    setNewDiagnosisCode("");
-    setNewDiagnosisName("");
-    setNewDiagnosisType("AGUDO");
-    setNewDiagnosisRequiresScheme(false);
-    setNewDiagnosisObservations("");
-    setDiagnosisError("");
-  };
-
-  const clearAttentionForm = () => {
-    setMotivoConsulta("");
-    setEvolucion("");
-    setDiagnostico("");
-    setObservacionesAtencion("");
-
-    setVigenciaMeses("1");
-    setIndicaciones("");
-    setDiagnosticoPacienteId("");
-    setPendingDiagnosis(null);
-
-    setMedicamentos([emptyMedication()]);
-
-    setShowNewDiagnosisForm(false);
-    clearNewDiagnosisFields();
-
-    setDiagnosisSuccess("");
-    setAttentionError("");
-  };
+  // ABRIR NUEVA ATENCIÓN
 
   const handleOpenAttentionForm = () => {
+    if (!canRegisterAttention || !data?.paciente.activo) {
+      return;
+    }
+
     setAttentionSuccess("");
-    setAttentionError("");
     setShowAttentionForm(true);
   };
 
+  // CANCELAR ATENCIÓN
+
   const handleCancelAttention = () => {
-    clearAttentionForm();
     setShowAttentionForm(false);
   };
 
-  const handleOpenNewDiagnosis = () => {
-    setDiagnosisError("");
-    setDiagnosisSuccess("");
-    setShowNewDiagnosisForm(true);
+  // ATENCIÓN REGISTRADA CORRECTAMENTE
+
+  const handleAttentionSuccess = async (message: string) => {
+    setAttentionSuccess(message);
+    setShowAttentionForm(false);
+
+    await loadClinicalHistory();
   };
 
-  const handleCancelNewDiagnosis = () => {
-    clearNewDiagnosisFields();
-    setShowNewDiagnosisForm(false);
+  // ABRIR DETALLE DE ATENCIÓN
+
+  const openAttentionDetail = (attention: ClinicalAttention) => {
+    setSelectedFormulation(null);
+    setSelectedAttention(attention);
   };
 
-  const handlePrepareNewDiagnosis = () => {
-    const codigoCie10 = newDiagnosisCode.trim().toUpperCase();
+  // ABRIR DETALLE DE FORMULACIÓN
 
-    const nombre = newDiagnosisName.trim();
-
-    if (!codigoCie10) {
-      setDiagnosisError("Debe registrar el código CIE-10");
-      return;
-    }
-
-    if (!nombre) {
-      setDiagnosisError("Debe registrar el nombre del diagnóstico");
-      return;
-    }
-
-    const duplicateDiagnosis = patientDiagnoses.find(
-      (diagnosis) => diagnosis.codigoCie10?.toUpperCase() === codigoCie10,
-    );
-
-    if (duplicateDiagnosis) {
-      setDiagnosisError(
-        "El paciente ya tiene registrado un diagnóstico activo con este código CIE-10",
-      );
-      return;
-    }
-
-    setPendingDiagnosis({
-      codigoCie10,
-      nombre,
-      tipo: newDiagnosisType,
-      requiereEsquema: newDiagnosisRequiresScheme,
-      observaciones: newDiagnosisObservations.trim() || undefined,
-    });
-
-    setDiagnosticoPacienteId("");
-    setDiagnostico(nombre);
-
-    setDiagnosisError("");
-    setDiagnosisSuccess(
-      `${codigoCie10} — ${nombre} quedará registrado al guardar la atención`,
-    );
-
-    setShowNewDiagnosisForm(false);
-    clearNewDiagnosisFields();
+  const openFormulationDetail = (formulation: ActiveFormulation) => {
+    setSelectedAttention(null);
+    setSelectedFormulation(formulation);
   };
 
-  const handleRemovePendingDiagnosis = () => {
-    setPendingDiagnosis(null);
-    setDiagnosticoPacienteId("");
-    setDiagnosisSuccess("");
-  };
-
-  const handleMedicationChange = (
-    index: number,
-    field: keyof MedicationForm,
-    value: string,
-  ) => {
-    setMedicamentos((currentMedications) =>
-      currentMedications.map((medication, medicationIndex) =>
-        medicationIndex === index
-          ? {
-              ...medication,
-              [field]: value,
-            }
-          : medication,
-      ),
-    );
-  };
-
-  const handleAddMedication = () => {
-    setMedicamentos((currentMedications) => [
-      ...currentMedications,
-      emptyMedication(),
-    ]);
-  };
-
-  const handleRemoveMedication = (index: number) => {
-    setMedicamentos((currentMedications) => {
-      if (currentMedications.length === 1) {
-        return currentMedications;
-      }
-
-      return currentMedications.filter(
-        (_, medicationIndex) => medicationIndex !== index,
-      );
-    });
-  };
-
-  const handleCreateAttention = async (
-    event: React.FormEvent<HTMLFormElement>,
-  ) => {
-    event.preventDefault();
-
-    if (savingAttention) return;
-    if (!canRegisterAttention) {
-      setAttentionError("No tienes permisos para registrar atenciones clínicas");
-      return;
-    }
-
-    const id = Number(patientId);
-
-    if (!patientId || Number.isNaN(id)) {
-      setAttentionError("El paciente seleccionado no es válido");
-      return;
-    }
-
-    if (!motivoConsulta.trim()) {
-      setAttentionError("Debe registrar el motivo de consulta");
-      return;
-    }
-
-    if (!evolucion.trim()) {
-      setAttentionError("Debe registrar la evolución del paciente");
-      return;
-    }
-
-    if (!diagnostico.trim()) {
-      setAttentionError("Debe registrar el diagnóstico");
-      return;
-    }
-
-    if (!diagnosticoPacienteId && !pendingDiagnosis) {
-      setAttentionError(
-        "Debe seleccionar un diagnóstico existente o registrar uno nuevo",
-      );
-      return;
-    }
-
-    const parsedVigencia = Number(vigenciaMeses);
-
-    if (
-      Number.isNaN(parsedVigencia) ||
-      !Number.isInteger(parsedVigencia) ||
-      parsedVigencia < 1
-    ) {
-      setAttentionError(
-        "La vigencia de la formulación debe ser mínimo de 1 mes",
-      );
-      return;
-    }
-
-    const validations = medicamentos.map((medication, index) => {
-      const validationInput = {
-        ...medication,
-        cantidad: Number(medication.cantidad),
-      };
-      const result = validateMedication(
-        validationInput,
-        indicaciones,
-      );
-      return {
-        errors: result.errors.map(
-          (message) => `Medicamento ${index + 1}: ${message}`,
-        ),
-        warnings: result.warnings.map(
-          (message) => `Medicamento ${index + 1}: ${message}`,
-        ),
-      };
-    });
-    const validationErrors = validations.flatMap((result) => result.errors);
-    if (!medicamentos.length || validationErrors.length) {
-      setAttentionError(
-        validationErrors.join(" ") || "Debe agregar al menos un medicamento",
-      );
-      return;
-    }
-    const warnings = validations.flatMap((result) => result.warnings);
-    if (
-      warnings.length &&
-      !window.confirm(
-        `${warnings.join("\n\n")}\n\n¿Ha revisado la pauta y desea continuar con los valores prescritos?`,
-      )
-    ) return;
-
-    try {
-      setSavingAttention(true);
-      setAttentionError("");
-      setAttentionSuccess("");
-
-      const attentionResponse = await createClinicalEncounter({
-        pacienteId: id,
-        motivoConsulta: motivoConsulta.trim(),
-        evolucion: evolucion.trim(),
-        diagnostico: diagnostico.trim(),
-        observaciones: observacionesAtencion.trim() || undefined,
-        ...(pendingDiagnosis
-          ? { nuevoDiagnostico: { ...pendingDiagnosis } }
-          : { diagnosticoPacienteId: Number(diagnosticoPacienteId) }),
-        formulacion: {
-          vigenciaMeses: parsedVigencia,
-
-          indicaciones: indicaciones.trim() || undefined,
-
-          medicamentos: medicamentos.map((medication) => ({
-            medicamento: medication.medicamento.trim(),
-
-            concentracion: medication.concentracion.trim() || undefined,
-
-            formaFarmaceutica: medication.formaFarmaceutica.trim() || undefined,
-
-            dosis: medication.dosis.trim(),
-
-            frecuencia: medication.frecuencia.trim(),
-
-            duracion: medication.duracion.trim() || undefined,
-
-            cantidad: Number(medication.cantidad),
-
-            viaAdministracion: medication.viaAdministracion.trim() || undefined,
-
-            observaciones: medication.observaciones.trim() || undefined,
-          })),
-        },
-      });
-
-      setAttentionSuccess(
-        `Atención, diagnóstico y formulación registrados correctamente. Ingreso ${attentionResponse.numeroIngreso}`,
-      );
-
-      clearAttentionForm();
-      setShowAttentionForm(false);
-
-      await loadClinicalHistory();
-    } catch (error) {
-      if (error instanceof Error) {
-        setAttentionError(error.message);
-      } else {
-        setAttentionError(
-          "No fue posible registrar la atención y la formulación",
-        );
-      }
-    } finally {
-      setSavingAttention(false);
-    }
-  };
+  // ESTADO DE CARGA
 
   if (loading) {
     return (
@@ -549,6 +724,8 @@ function ClinicalHistory() {
     );
   }
 
+  // ESTADO DE ERROR
+
   if (error || !data) {
     return (
       <main className="clinical-history-page">
@@ -557,9 +734,19 @@ function ClinicalHistory() {
 
           <h2>Historia clínica</h2>
 
+          {attentionSuccess && (
+            <div className="clinical-history-success" role="status">
+              {attentionSuccess}
+            </div>
+          )}
+
           <p className="clinical-history-error">
             {error || "No se encontró la historia clínica"}
           </p>
+
+          <button type="button" onClick={() => void loadClinicalHistory()}>
+            Reintentar consulta
+          </button>
 
           <button type="button" onClick={() => navigate("/clinical-history")}>
             Volver a historias clínicas
@@ -575,8 +762,18 @@ function ClinicalHistory() {
 
   const clinicalAttentions = historiaClinica.atenciones ?? [];
 
+  const age = calculateAge(paciente.fechaNacimiento);
+
+  const canCreateAttention = canRegisterAttention && paciente.activo;
+
+  const patientName = `${paciente.nombres} ${paciente.apellidos}`;
+
+  const documentNumber = `${paciente.tipoDocumento} ${paciente.numeroDocumento}`;
+
   return (
     <main className="clinical-history-page">
+      {/* ENCABEZADO */}
+
       <header className="clinical-history-header">
         <div>
           <span className="clinical-history-section-label">Sistema007</span>
@@ -589,44 +786,70 @@ function ClinicalHistory() {
         <button
           type="button"
           className="clinical-history-back"
-          onClick={() => navigate("/clinical-history")}
+          onClick={() => {
+            if (
+              showAttentionForm &&
+              !window.confirm(
+                "Hay una atención en edición. ¿Desea salir sin guardar?",
+              )
+            ) {
+              return;
+            }
+
+            navigate("/clinical-history");
+          }}
         >
           Volver a historias clínicas
         </button>
       </header>
 
       <section className="clinical-history-content">
+        {/* INFORMACIÓN DEL PACIENTE */}
+
         <div className="clinical-history-summary">
           <div>
             <span>Historia clínica</span>
+
             <strong>HC-{historiaClinica.id}</strong>
           </div>
 
           <div>
             <span>Paciente</span>
-            <strong>
-              {paciente.nombres} {paciente.apellidos}
-            </strong>
+
+            <strong>{patientName}</strong>
           </div>
 
           <div>
             <span>Documento</span>
-            <strong>
-              {paciente.tipoDocumento} {paciente.numeroDocumento}
-            </strong>
+
+            <strong>{documentNumber}</strong>
           </div>
 
           <div>
             <span>Fecha de nacimiento</span>
+
             <strong>{formatDate(paciente.fechaNacimiento)}</strong>
+
+            {age !== null && <small>{age} años</small>}
           </div>
         </div>
 
+        {!paciente.activo && (
+          <div className="clinical-history-info">
+            El paciente se encuentra inactivo. Su historia clínica permanece
+            disponible para consulta, pero no se pueden registrar nuevas
+            atenciones.
+          </div>
+        )}
+
         <div className="clinical-history-sections">
+          {/* DATOS GENERALES */}
+
           <article className="clinical-history-card">
             <div className="clinical-history-card-header">
               <div>
                 <span>Información clínica</span>
+
                 <h2>Datos generales</h2>
               </div>
             </div>
@@ -634,6 +857,7 @@ function ClinicalHistory() {
             <div className="clinical-history-general-data">
               <div>
                 <span>Grupo sanguíneo</span>
+
                 <strong>
                   {historiaClinica.grupoSanguineo || "No registrado"}
                 </strong>
@@ -641,27 +865,50 @@ function ClinicalHistory() {
 
               <div>
                 <span>Alergias</span>
-                <p>{historiaClinica.alergias || "No se registran alergias"}</p>
+
+                <p>
+                  {historiaClinica.alergias || "Sin información registrada"}
+                </p>
               </div>
 
               <div>
                 <span>Antecedentes</span>
+
                 <p>
                   {historiaClinica.antecedentes ||
-                    "No se registran antecedentes"}
+                    "Sin antecedentes registrados"}
                 </p>
               </div>
 
               <div>
-                <span>Diagnósticos</span>
-                <p>
-                  {historiaClinica.diagnosticos ||
-                    "No se registran diagnósticos"}
-                </p>
+                <span>Diagnósticos activos</span>
+
+                {patientDiagnoses.length > 0 ? (
+                  patientDiagnoses.map((diagnosis) => (
+                    <p key={diagnosis.id}>
+                      {diagnosis.codigoCie10
+                        ? `${diagnosis.codigoCie10} — `
+                        : ""}
+
+                      {diagnosis.nombre}
+                    </p>
+                  ))
+                ) : (
+                  <p>No hay diagnósticos activos registrados.</p>
+                )}
               </div>
+
+              {historiaClinica.diagnosticos && (
+                <div>
+                  <span>Información diagnóstica previa</span>
+
+                  <p>{historiaClinica.diagnosticos}</p>
+                </div>
+              )}
 
               <div>
                 <span>Observaciones</span>
+
                 <p>
                   {historiaClinica.observaciones ||
                     "Sin observaciones registradas"}
@@ -670,14 +917,17 @@ function ClinicalHistory() {
             </div>
           </article>
 
+          {/* ATENCIONES CLÍNICAS */}
+
           <article className="clinical-history-card">
             <div className="clinical-history-card-header">
               <div>
                 <span>Consulta médica</span>
+
                 <h2>Atenciones clínicas</h2>
               </div>
 
-              {canPreviewAttentionForm && !showAttentionForm && (
+              {canCreateAttention && !showAttentionForm && (
                 <button
                   type="button"
                   className="clinical-history-action-button"
@@ -689,553 +939,22 @@ function ClinicalHistory() {
             </div>
 
             {attentionSuccess && (
-              <div className="clinical-history-success">{attentionSuccess}</div>
+              <div className="clinical-history-success" role="status">
+                {attentionSuccess}
+              </div>
             )}
 
-            {canPreviewAttentionForm && showAttentionForm && (
-              <form
-                className="clinical-history-attention-form"
-                onSubmit={handleCreateAttention}
-              >
-                {isAdministrator && (
-                  <p className="clinical-history-info" role="status">
-                    Vista de supervisión: los actos clínicos solo pueden ser registrados y firmados por un médico autorizado.
-                  </p>
-                )}
-                <fieldset disabled={!canRegisterAttention}>
-                <section className="clinical-history-form-section">
-                  <div className="clinical-history-form-section-header">
-                    <span>Atención médica</span>
-                    <h3>Registro clínico</h3>
-
-                    <p>
-                      El número de ingreso será generado automáticamente al
-                      guardar la atención.
-                    </p>
-                  </div>
-
-                  <div className="clinical-history-form-grid">
-                    <div className="clinical-history-form-field full-width">
-                      <label htmlFor="motivoConsulta">
-                        Motivo de consulta *
-                      </label>
-
-                      <textarea
-                        id="motivoConsulta"
-                        value={motivoConsulta}
-                        onChange={(event) =>
-                          setMotivoConsulta(event.target.value)
-                        }
-                        placeholder="Ingrese el motivo de consulta"
-                        rows={3}
-                      />
-                    </div>
-
-                    <div className="clinical-history-form-field full-width">
-                      <label htmlFor="evolucion">Evolución *</label>
-
-                      <textarea
-                        id="evolucion"
-                        value={evolucion}
-                        onChange={(event) => setEvolucion(event.target.value)}
-                        placeholder="Registre la evolución clínica del paciente"
-                        rows={4}
-                      />
-                    </div>
-
-                    <div className="clinical-history-form-field full-width">
-                      <label htmlFor="diagnostico">Diagnóstico *</label>
-
-                      <textarea
-                        id="diagnostico"
-                        value={diagnostico}
-                        onChange={(event) => setDiagnostico(event.target.value)}
-                        placeholder="Ingrese el diagnóstico"
-                        rows={3}
-                      />
-                    </div>
-
-                    <div className="clinical-history-form-field full-width">
-                      <label htmlFor="observacionesAtencion">
-                        Observaciones
-                      </label>
-
-                      <textarea
-                        id="observacionesAtencion"
-                        value={observacionesAtencion}
-                        onChange={(event) =>
-                          setObservacionesAtencion(event.target.value)
-                        }
-                        placeholder="Observaciones adicionales"
-                        rows={3}
-                      />
-                    </div>
-                  </div>
-                </section>
-                <section className="clinical-history-form-section">
-                  <div className="clinical-history-form-section-header">
-                    <span>Tratamiento</span>
-                    <h3>Formulación</h3>
-
-                    <p>
-                      La formulación quedará asociada al mismo número de ingreso
-                      de esta atención.
-                    </p>
-                  </div>
-
-                  <div className="clinical-history-form-grid two-columns">
-                    <div className="clinical-history-form-field full-width">
-                      <label htmlFor="diagnosticoPacienteId">
-                        Diagnóstico asociado / CIE-10 *
-                      </label>
-
-                      <select
-                        id="diagnosticoPacienteId"
-                        value={diagnosticoPacienteId}
-                        onChange={(event) => {
-                          const value = event.target.value;
-
-                          setDiagnosticoPacienteId(value);
-                          setPendingDiagnosis(null);
-                          setDiagnosisSuccess("");
-
-                          const selectedDiagnosis = patientDiagnoses.find(
-                            (diagnosis) => String(diagnosis.id) === value,
-                          );
-
-                          if (selectedDiagnosis) {
-                            setDiagnostico(selectedDiagnosis.nombre);
-                          }
-                        }}
-                      >
-                        <option value="">Seleccione un diagnóstico</option>
-
-                        {patientDiagnoses.map((diagnosis) => (
-                          <option key={diagnosis.id} value={diagnosis.id}>
-                            {diagnosis.codigoCie10
-                              ? `${diagnosis.codigoCie10} — ${diagnosis.nombre}`
-                              : diagnosis.nombre}
-                          </option>
-                        ))}
-                      </select>
-
-                      {patientDiagnoses.length === 0 && (
-                        <small>
-                          El paciente no tiene diagnósticos activos registrados.
-                        </small>
-                      )}
-
-                      <button
-                        type="button"
-                        className="clinical-history-add-medication"
-                        onClick={handleOpenNewDiagnosis}
-                      >
-                        + Registrar nuevo diagnóstico
-                      </button>
-                    </div>
-
-                    {pendingDiagnosis && (
-                      <div className="clinical-history-form-field full-width">
-                        <div className="clinical-history-success">
-                          <strong>Diagnóstico nuevo preparado:</strong>{" "}
-                          {pendingDiagnosis.codigoCie10} —{" "}
-                          {pendingDiagnosis.nombre}. Se registrará cuando guarde
-                          la atención.
-                          <button
-                            type="button"
-                            onClick={handleRemovePendingDiagnosis}
-                            style={{
-                              marginLeft: "12px",
-                            }}
-                          >
-                            Quitar
-                          </button>
-                        </div>
-                      </div>
-                    )}
-
-                    {showNewDiagnosisForm && (
-                      <div className="clinical-history-form-field full-width">
-                        <div className="clinical-history-new-medication">
-                          <div className="clinical-history-new-medication-header">
-                            <div>
-                              <span>Diagnóstico</span>
-                              <h4>Registrar nuevo diagnóstico</h4>
-                            </div>
-                          </div>
-
-                          <div className="clinical-history-medication-form-grid">
-                            <div className="clinical-history-form-field">
-                              <label htmlFor="newDiagnosisCode">
-                                Código CIE-10 *
-                              </label>
-
-                              <input
-                                id="newDiagnosisCode"
-                                type="text"
-                                value={newDiagnosisCode}
-                                onChange={(event) =>
-                                  setNewDiagnosisCode(
-                                    event.target.value.toUpperCase(),
-                                  )
-                                }
-                                placeholder="Ej. I10"
-                              />
-                            </div>
-
-                            <div className="clinical-history-form-field">
-                              <label htmlFor="newDiagnosisName">
-                                Nombre del diagnóstico *
-                              </label>
-
-                              <input
-                                id="newDiagnosisName"
-                                type="text"
-                                value={newDiagnosisName}
-                                onChange={(event) =>
-                                  setNewDiagnosisName(event.target.value)
-                                }
-                                placeholder="Ej. Hipertensión arterial"
-                              />
-                            </div>
-
-                            <div className="clinical-history-form-field">
-                              <label htmlFor="newDiagnosisType">
-                                Tipo de diagnóstico *
-                              </label>
-
-                              <select
-                                id="newDiagnosisType"
-                                value={newDiagnosisType}
-                                onChange={(event) =>
-                                  setNewDiagnosisType(
-                                    event.target.value as DiagnosisType,
-                                  )
-                                }
-                              >
-                                <option value="AGUDO">Agudo</option>
-
-                                <option value="CRONICO">Crónico</option>
-
-                                <option value="OTRO">Otro</option>
-                              </select>
-                            </div>
-
-                            <div className="clinical-history-form-field">
-                              <label>Requiere esquema de tratamiento</label>
-
-                              <label>
-                                <input
-                                  type="checkbox"
-                                  checked={newDiagnosisRequiresScheme}
-                                  onChange={(event) =>
-                                    setNewDiagnosisRequiresScheme(
-                                      event.target.checked,
-                                    )
-                                  }
-                                />
-                                Sí
-                              </label>
-                            </div>
-
-                            <div className="clinical-history-form-field full-width">
-                              <label htmlFor="newDiagnosisObservations">
-                                Observaciones
-                              </label>
-
-                              <textarea
-                                id="newDiagnosisObservations"
-                                value={newDiagnosisObservations}
-                                onChange={(event) =>
-                                  setNewDiagnosisObservations(
-                                    event.target.value,
-                                  )
-                                }
-                                placeholder="Observaciones del diagnóstico"
-                                rows={2}
-                              />
-                            </div>
-                          </div>
-
-                          {diagnosisError && (
-                            <p className="clinical-history-error attention-form-error">
-                              {diagnosisError}
-                            </p>
-                          )}
-
-                          <div className="clinical-history-form-actions">
-                            <button
-                              type="button"
-                              className="clinical-history-cancel-button"
-                              onClick={handleCancelNewDiagnosis}
-                            >
-                              Cancelar
-                            </button>
-
-                            <button
-                              type="button"
-                              className="clinical-history-action-button"
-                              onClick={handlePrepareNewDiagnosis}
-                            >
-                              Usar este diagnóstico
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                    <div className="clinical-history-form-field">
-                      <label htmlFor="vigenciaMeses">Vigencia en meses *</label>
-
-                      <input
-                        id="vigenciaMeses"
-                        type="number"
-                        min="1"
-                        step="1"
-                        value={vigenciaMeses}
-                        onChange={(event) =>
-                          setVigenciaMeses(event.target.value)
-                        }
-                      />
-                    </div>
-
-                    <div className="clinical-history-form-field">
-                      <label htmlFor="indicaciones">
-                        Indicaciones generales
-                      </label>
-
-                      <input
-                        id="indicaciones"
-                        type="text"
-                        value={indicaciones}
-                        onChange={(event) =>
-                          setIndicaciones(event.target.value)
-                        }
-                        placeholder="Indicaciones de la formulación"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="clinical-history-new-medications">
-                    {medicamentos.map((medication, index) => (
-                      <div
-                        className="clinical-history-new-medication"
-                        key={index}
-                      >
-                        <div className="clinical-history-new-medication-header">
-                          <div>
-                            <span>Medicamento</span>
-                            <h4>Medicamento {index + 1}</h4>
-                          </div>
-
-                          {medicamentos.length > 1 && (
-                            <button
-                              type="button"
-                              className="clinical-history-remove-medication"
-                              onClick={() => handleRemoveMedication(index)}
-                            >
-                              Eliminar
-                            </button>
-                          )}
-                        </div>
-
-                        <div className="clinical-history-medication-form-grid">
-                          <div className="clinical-history-form-field">
-                            <label>Medicamento *</label>
-
-                            <input
-                              type="text"
-                              value={medication.medicamento}
-                              onChange={(event) =>
-                                handleMedicationChange(
-                                  index,
-                                  "medicamento",
-                                  event.target.value,
-                                )
-                              }
-                              placeholder="Ej. Dolutegravir"
-                            />
-                          </div>
-
-                          <div className="clinical-history-form-field">
-                            <label>Concentración</label>
-
-                            <input
-                              type="text"
-                              value={medication.concentracion}
-                              onChange={(event) =>
-                                handleMedicationChange(
-                                  index,
-                                  "concentracion",
-                                  event.target.value,
-                                )
-                              }
-                              placeholder="Ej. 50 mg"
-                            />
-                          </div>
-
-                          <div className="clinical-history-form-field">
-                            <label>Forma farmacéutica</label>
-
-                            <input
-                              type="text"
-                              value={medication.formaFarmaceutica}
-                              onChange={(event) =>
-                                handleMedicationChange(
-                                  index,
-                                  "formaFarmaceutica",
-                                  event.target.value,
-                                )
-                              }
-                              placeholder="Ej. Tableta"
-                            />
-                          </div>
-
-                          <div className="clinical-history-form-field">
-                            <label>Dosis *</label>
-
-                            <input
-                              type="text"
-                              value={medication.dosis}
-                              onChange={(event) =>
-                                handleMedicationChange(
-                                  index,
-                                  "dosis",
-                                  event.target.value,
-                                )
-                              }
-                              placeholder="Ej. 1 tableta"
-                            />
-                          </div>
-
-                          <div className="clinical-history-form-field">
-                            <label>Frecuencia *</label>
-
-                            <input
-                              type="text"
-                              value={medication.frecuencia}
-                              onChange={(event) =>
-                                handleMedicationChange(
-                                  index,
-                                  "frecuencia",
-                                  event.target.value,
-                                )
-                              }
-                              placeholder="Ej. Cada 24 horas"
-                            />
-                          </div>
-
-                          <div className="clinical-history-form-field">
-                            <label>Duración del tratamiento *</label>
-
-                            <input
-                              type="text"
-                              value={medication.duracion}
-                              onChange={(event) =>
-                                handleMedicationChange(
-                                  index,
-                                  "duracion",
-                                  event.target.value,
-                                )
-                              }
-                              placeholder="Ej. 30 días"
-                            />
-                          </div>
-
-                          <div className="clinical-history-form-field">
-                            <label>Cantidad total (unidades) *</label>
-
-                            <input
-                              type="number"
-                              min="1"
-                              step="1"
-                              value={medication.cantidad}
-                              onChange={(event) =>
-                                handleMedicationChange(
-                                  index,
-                                  "cantidad",
-                                  event.target.value,
-                                )
-                              }
-                            />
-                          </div>
-
-                          <div className="clinical-history-form-field">
-                            <label>Vía de administración</label>
-
-                            <input
-                              type="text"
-                              value={medication.viaAdministracion}
-                              onChange={(event) =>
-                                handleMedicationChange(
-                                  index,
-                                  "viaAdministracion",
-                                  event.target.value,
-                                )
-                              }
-                              placeholder="Ej. Oral"
-                            />
-                          </div>
-
-                          <div className="clinical-history-form-field full-width">
-                            <label>Observaciones del medicamento</label>
-
-                            <textarea
-                              value={medication.observaciones}
-                              onChange={(event) =>
-                                handleMedicationChange(
-                                  index,
-                                  "observaciones",
-                                  event.target.value,
-                                )
-                              }
-                              placeholder="Observaciones adicionales"
-                              rows={2}
-                            />
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-
-                  <button
-                    type="button"
-                    className="clinical-history-add-medication"
-                    onClick={handleAddMedication}
-                  >
-                    + Agregar otro medicamento
-                  </button>
-                </section>
-
-                {attentionError && (
-                  <p className="clinical-history-error attention-form-error">
-                    {attentionError}
-                  </p>
-                )}
-
-                <div className="clinical-history-form-actions">
-                  <button
-                    type="button"
-                    className="clinical-history-cancel-button"
-                    onClick={handleCancelAttention}
-                    disabled={savingAttention}
-                  >
-                    Cancelar
-                  </button>
-
-                  <button
-                    type="submit"
-                    className="clinical-history-action-button"
-                    disabled={savingAttention}
-                  >
-                    {savingAttention
-                      ? "Guardando..."
-                      : "Guardar atención y formulación"}
-                  </button>
-                </div>
-                </fieldset>
-              </form>
+            {canCreateAttention && showAttentionForm && (
+              <ClinicalAttentionForm
+                key={paciente.id}
+                data={data}
+                patientDiagnoses={patientDiagnoses}
+                onCancel={handleCancelAttention}
+                onSuccess={handleAttentionSuccess}
+              />
             )}
+
+            {/* HISTORIAL DE ATENCIONES */}
 
             {clinicalAttentions.length === 0 ? (
               <div className="clinical-history-empty">
@@ -1254,42 +973,49 @@ function ClinicalHistory() {
                   >
                     <div>
                       <span>Ingreso</span>
+
                       <strong>{attention.numeroIngreso}</strong>
                     </div>
 
                     <div>
                       <span>Fecha</span>
+
                       <strong>{formatDate(attention.fechaAtencion)}</strong>
                     </div>
 
                     <div>
                       <span>Profesional</span>
+
                       <strong>{attention.profesional.nombre}</strong>
                     </div>
 
                     <div>
                       <span>Rol</span>
-                      <strong>{attention.profesional.rol}</strong>
+
+                      <strong>{formatRole(attention.profesional.rol)}</strong>
                     </div>
-                    <button type="button" className="clinical-history-add-medication" onClick={() => setExpandedAttentionId((current) => current === attention.id ? null : attention.id)}>
-                      {expandedAttentionId === attention.id ? "Ocultar detalle" : "Ver detalle"}
+
+                    <button
+                      type="button"
+                      className="clinical-history-detail-button"
+                      aria-haspopup="dialog"
+                      onClick={() => openAttentionDetail(attention)}
+                    >
+                      Ver detalle
                     </button>
-                    {expandedAttentionId === attention.id && <div className="clinical-history-attention-detail">
-                      <div><span>Motivo de consulta</span><p>{attention.motivoConsulta || "No registrado"}</p></div>
-                      <div><span>Evolución</span><p>{attention.evolucion || "No registrada"}</p></div>
-                      <div><span>Observaciones</span><p>{attention.observaciones || "Sin observaciones"}</p></div>
-                      <div><span>Diagnósticos CIE-10</span><p>{attention.diagnosticosPaciente.length ? attention.diagnosticosPaciente.map((diagnosis) => `${diagnosis.codigoCie10 ? `${diagnosis.codigoCie10} — ` : ""}${diagnosis.nombre}`).join(" · ") : attention.diagnostico || "No registrado"}</p></div>
-                      <div><span>Formulaciones asociadas</span>{attention.formulaciones.length ? attention.formulaciones.map((formulation) => <p key={formulation.id}>{formulation.medicamentos.map((medication) => `${medication.medicamento}${medication.concentracion ? ` ${medication.concentracion}` : ""} — ${medication.dosis}, ${medication.frecuencia}, ${medication.cantidad} unidad(es)`).join(" · ")}</p>) : <p>Sin formulaciones asociadas.</p>}</div>
-                    </div>}
                   </div>
                 ))}
               </div>
             )}
           </article>
+
+          {/* FORMULACIONES VIGENTES */}
+
           <article className="clinical-history-card">
             <div className="clinical-history-card-header">
               <div>
                 <span>Tratamiento</span>
+
                 <h2>Formulaciones vigentes</h2>
               </div>
 
@@ -1312,8 +1038,6 @@ function ClinicalHistory() {
             ) : (
               <div className="clinical-history-formulations">
                 {activeFormulations.map((formulation) => {
-                  const isExpanded = expandedFormulationId === formulation.id;
-
                   const medicationNames = formulation.medicamentos
                     .map(
                       (medication) =>
@@ -1386,144 +1110,12 @@ function ClinicalHistory() {
                         <button
                           type="button"
                           className="clinical-history-detail-button"
-                          onClick={() => toggleFormulation(formulation.id)}
+                          aria-haspopup="dialog"
+                          onClick={() => openFormulationDetail(formulation)}
                         >
-                          {isExpanded ? "Ocultar detalle" : "Ver detalle"}
+                          Ver detalle
                         </button>
                       </div>
-
-                      {isExpanded && (
-                        <div className="clinical-history-formulation-detail">
-                          <div className="clinical-history-detail-grid">
-                            <div>
-                              <span>Profesional</span>
-
-                              <p>
-                                {formulation.atencionClinica.profesional.nombre}
-                              </p>
-                            </div>
-
-                            <div>
-                              <span>Rol</span>
-
-                              <p>
-                                {formulation.atencionClinica.profesional.rol}
-                              </p>
-                            </div>
-
-                            <div>
-                              <span>Fecha de atención</span>
-
-                              <p>
-                                {formatDate(
-                                  formulation.atencionClinica.fechaAtencion,
-                                )}
-                              </p>
-                            </div>
-
-                            <div>
-                              <span>Fecha de vencimiento</span>
-
-                              <p>{formatDate(formulation.fechaVencimiento)}</p>
-                            </div>
-                          </div>
-
-                          {formulation.diagnosticoPaciente && (
-                            <div className="clinical-history-detail-block">
-                              <span>Diagnóstico asociado</span>
-
-                              <p>
-                                {formulation.diagnosticoPaciente.nombre}
-
-                                {formulation.diagnosticoPaciente.codigoCie10
-                                  ? ` (${formulation.diagnosticoPaciente.codigoCie10})`
-                                  : ""}
-                              </p>
-                            </div>
-                          )}
-
-                          <div className="clinical-history-detail-block">
-                            <span>Indicaciones</span>
-
-                            <p>
-                              {formulation.indicaciones ||
-                                "Sin indicaciones registradas"}
-                            </p>
-                          </div>
-
-                          <div className="clinical-history-medications">
-                            <span className="clinical-history-medications-title">
-                              Medicamentos
-                            </span>
-
-                            {formulation.medicamentos.map((medication) => (
-                              <div
-                                key={medication.id}
-                                className="clinical-history-medication"
-                              >
-                                <strong>
-                                  {medication.medicamento}
-
-                                  {medication.concentracion
-                                    ? ` ${medication.concentracion}`
-                                    : ""}
-                                </strong>
-
-                                <div className="clinical-history-medication-grid">
-                                  <div>
-                                    <span>Forma</span>
-
-                                    <p>
-                                      {medication.formaFarmaceutica ||
-                                        "No registrada"}
-                                    </p>
-                                  </div>
-
-                                  <div>
-                                    <span>Dosis</span>
-                                    <p>{medication.dosis}</p>
-                                  </div>
-
-                                  <div>
-                                    <span>Frecuencia</span>
-                                    <p>{medication.frecuencia}</p>
-                                  </div>
-
-                                  <div>
-                                    <span>Cantidad</span>
-                                    <p>{medication.cantidad}</p>
-                                  </div>
-
-                                  <div>
-                                    <span>Duración</span>
-
-                                    <p>
-                                      {medication.duracion || "No registrada"}
-                                    </p>
-                                  </div>
-
-                                  <div>
-                                    <span>Vía</span>
-
-                                    <p>
-                                      {medication.viaAdministracion ||
-                                        "No registrada"}
-                                    </p>
-                                  </div>
-                                </div>
-
-                                {medication.observaciones && (
-                                  <div className="clinical-history-medication-observation">
-                                    <span>Observaciones</span>
-
-                                    <p>{medication.observaciones}</p>
-                                  </div>
-                                )}
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      )}
                     </div>
                   );
                 })}
@@ -1532,6 +1124,46 @@ function ClinicalHistory() {
           </article>
         </div>
       </section>
+
+      {/* VENTANA DE CONSULTA DE ATENCIÓN CLÍNICA */}
+
+      {selectedAttention && (
+        <ClinicalDetailModal
+          key={`attention-${selectedAttention.id}`}
+          title="Detalle de atención clínica"
+          subtitle={`Atención del ${formatDate(
+            selectedAttention.fechaAtencion,
+          )}`}
+          patientName={patientName}
+          documentNumber={documentNumber}
+          admissionNumber={selectedAttention.numeroIngreso}
+          professionalName={selectedAttention.profesional.nombre}
+          onClose={() => setSelectedAttention(null)}
+        >
+          <ClinicalAttentionDetail attention={selectedAttention} />
+        </ClinicalDetailModal>
+      )}
+
+      {/* VENTANA DE CONSULTA DE FORMULACIÓN */}
+
+      {selectedFormulation && (
+        <ClinicalDetailModal
+          key={`formulation-${selectedFormulation.id}`}
+          title="Detalle de formulación médica"
+          subtitle={`Formulación #${selectedFormulation.id} · ${formatDate(
+            selectedFormulation.fechaFormulacion,
+          )}`}
+          patientName={patientName}
+          documentNumber={documentNumber}
+          admissionNumber={selectedFormulation.atencionClinica.numeroIngreso}
+          professionalName={
+            selectedFormulation.atencionClinica.profesional.nombre
+          }
+          onClose={() => setSelectedFormulation(null)}
+        >
+          <PrescriptionDetailContent formulation={selectedFormulation} />
+        </ClinicalDetailModal>
+      )}
     </main>
   );
 }

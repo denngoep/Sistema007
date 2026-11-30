@@ -1,0 +1,859 @@
+/* ==========================================
+   SISTEMA 007 - FORMULARIO DE ATENCIÓN MÉDICA
+   ========================================== */
+
+.medical-attention-form {
+  --medical-primary: #08717d;
+  --medical-primary-dark: #065b65;
+  --medical-accent: #08717d;
+  --medical-heading: var(--s007-heading, #062b55);
+  --medical-text: var(--s007-text, #17324d);
+  --medical-muted: var(--s007-muted, #718492);
+  --medical-border: var(--s007-border, #dce4ee);
+  --medical-surface: var(--s007-surface, #ffffff);
+  --medical-background: var(--s007-header, #f8fafc);
+  --medical-control: var(--s007-control, #ffffff);
+  --medical-selected-bg: #eaf9fa;
+  --medical-selected-border: #bfe1e4;
+  --medical-step-bg: #e2e8f0;
+  --medical-error-bg: #fef2f2;
+  --medical-error-border: #fecaca;
+  --medical-error-text: #b91c1c;
+
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 18px;
+  margin: 12px 16px;
+  background: var(--medical-surface);
+  border: 1px solid var(--medical-border);
+  border-radius: 8px;
+  color: var(--medical-text);
+  min-width: 0;
+  font-family: inherit;
+  font-size: 13px;
+}
+
+/* MODO OSCURO */
+
+html[data-theme="dark"] .medical-attention-form {
+  --medical-primary: #08717d;
+  --medical-primary-dark: #09616b;
+  --medical-accent: #8ddde4;
+  --medical-heading: var(--s007-heading, #f1f5f9);
+  --medical-text: var(--s007-text, #e2e8f0);
+  --medical-muted: var(--s007-muted, #aec2d4);
+  --medical-border: var(--s007-border, #456278);
+  --medical-surface: var(--s007-surface, #20384d);
+  --medical-background: var(--s007-header, #172e43);
+  --medical-control: var(--s007-control, #284359);
+  --medical-selected-bg: #174c5c;
+  --medical-selected-border: #397786;
+  --medical-step-bg: #304b61;
+  --medical-error-bg: #482e38;
+  --medical-error-border: #82434e;
+  --medical-error-text: #fecaca;
+
+  color-scheme: dark;
+}
+
+.medical-attention-form *,
+.medical-attention-form *::before,
+.medical-attention-form *::after {
+  box-sizing: border-box;
+}
+
+.medical-attention-form fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+/* ENCABEZADO */
+
+.medical-attention-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.medical-attention-form .medical-eyebrow {
+  display: block;
+  margin-bottom: 5px;
+  color: var(--medical-accent);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.7px;
+  text-transform: uppercase;
+}
+
+.medical-attention-form .medical-attention-heading h3 {
+  margin: 0 0 5px;
+  color: var(--medical-heading);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.medical-attention-form .medical-attention-heading p {
+  margin: 0;
+  color: var(--medical-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.medical-attention-form .medical-draft-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 10px;
+  border: 1px solid var(--medical-selected-border);
+  border-radius: 6px;
+  background: var(--medical-selected-bg);
+  color: var(--medical-accent);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* INFORMACIÓN DEL PACIENTE */
+
+.medical-patient-context {
+  display: grid;
+  grid-template-columns: 1.3fr 0.8fr 1.5fr;
+  gap: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--medical-border);
+  background: var(--medical-background);
+  border-radius: 8px;
+}
+
+.medical-patient-context > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.medical-attention-form .medical-patient-context span {
+  color: var(--medical-muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.medical-attention-form .medical-patient-context strong {
+  color: var(--medical-heading);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+/* NAVEGACIÓN POR PESTAÑAS */
+
+.medical-attention-tabs {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+  padding: 4px;
+  border: 1px solid var(--medical-border);
+  border-radius: 8px;
+  background: var(--medical-background);
+}
+
+.medical-attention-form .medical-tab {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 6px;
+  min-height: 42px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  color: var(--medical-text);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.18s ease;
+}
+
+.medical-attention-form .medical-tab span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--medical-step-bg);
+  color: var(--medical-text);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.medical-attention-form .medical-tab:hover {
+  background: var(--medical-control);
+}
+
+.medical-attention-form .medical-tab.active {
+  background: var(--medical-selected-bg);
+  border-color: var(--medical-selected-border);
+  color: var(--medical-accent);
+  box-shadow: none;
+  font-weight: 600;
+}
+
+.medical-attention-form .medical-tab.active span {
+  background: var(--medical-primary);
+  color: #ffffff;
+}
+
+/* CONTENIDO DE LAS SECCIONES */
+
+.medical-tab-content {
+  min-width: 0;
+  min-height: 220px;
+}
+
+.medical-section {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.medical-attention-form .medical-section h4 {
+  margin: 0;
+  color: var(--medical-heading);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.medical-attention-form .medical-section > p {
+  margin: -6px 0 0;
+  color: var(--medical-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.medical-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.medical-grid .full-width {
+  grid-column: 1 / -1;
+}
+
+/* VALORACIÓN CLÍNICA EN DOS COLUMNAS */
+
+.medical-section:has(textarea[placeholder="Motivo principal de consulta"])
+  .medical-grid
+  .full-width {
+  grid-column: auto;
+}
+
+/* CAMPOS DEL FORMULARIO */
+
+.medical-attention-form .medical-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  color: var(--medical-text);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.medical-attention-form .medical-field label {
+  color: var(--medical-text);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.medical-attention-form .medical-field input,
+.medical-attention-form .medical-field select,
+.medical-attention-form .medical-field textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 36px;
+  padding: 8px 10px;
+  border: 1px solid var(--medical-border);
+  border-radius: 7px;
+  background: var(--medical-control);
+  color: var(--medical-text);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.5;
+  outline: none;
+  box-shadow: none;
+  transition:
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.medical-attention-form .medical-field textarea {
+  resize: vertical;
+  min-height: 72px;
+}
+
+.medical-attention-form .medical-field input::placeholder,
+.medical-attention-form .medical-field textarea::placeholder {
+  color: var(--medical-muted);
+  opacity: 1;
+}
+
+.medical-attention-form .medical-field input:focus,
+.medical-attention-form .medical-field select:focus,
+.medical-attention-form .medical-field textarea:focus {
+  border-color: var(--medical-accent);
+  box-shadow: 0 0 0 2px rgb(8 113 125 / 12%);
+}
+
+.medical-attention-form .medical-field input[readonly] {
+  background: var(--medical-background);
+  color: var(--medical-muted);
+  cursor: default;
+}
+
+.medical-attention-form .medical-field small {
+  color: var(--medical-muted);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.medical-attention-form .medical-field > p {
+  margin: 0;
+  color: var(--medical-muted);
+  font-size: 12px;
+}
+
+/* SIGNOS VITALES */
+
+.medical-vitals-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.medical-input-unit {
+  display: flex;
+  align-items: center;
+  position: relative;
+}
+
+.medical-attention-form .medical-input-unit input {
+  padding-right: 58px;
+}
+
+.medical-attention-form .medical-input-unit > span {
+  position: absolute;
+  right: 12px;
+  color: var(--medical-muted);
+  font-size: 11px;
+  font-weight: 600;
+  pointer-events: none;
+}
+
+.medical-imc-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  min-height: 75px;
+  padding: 10px 14px;
+  background: var(--medical-selected-bg);
+  border: 1px solid var(--medical-selected-border);
+  border-radius: 8px;
+}
+
+.medical-attention-form .medical-imc-card span {
+  color: var(--medical-accent);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.medical-attention-form .medical-imc-card strong {
+  color: var(--medical-heading);
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.medical-attention-form .medical-imc-card small {
+  color: var(--medical-muted);
+  font-size: 10px;
+}
+
+/* BUSCADORES DE CATÁLOGOS */
+
+.medical-search-results {
+  display: flex;
+  flex-direction: column;
+  max-height: 260px;
+  overflow-y: auto;
+  border: 1px solid var(--medical-border);
+  border-radius: 7px;
+  background: var(--medical-surface);
+}
+
+.medical-attention-form .medical-search-results button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  width: 100%;
+  padding: 10px 12px;
+  background: var(--medical-surface);
+  border: 0;
+  border-bottom: 1px solid var(--medical-border);
+  border-radius: 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.medical-attention-form .medical-search-results button:last-child {
+  border-bottom: 0;
+}
+
+.medical-attention-form .medical-search-results button:hover {
+  background: var(--medical-selected-bg);
+}
+
+.medical-attention-form .medical-search-results strong {
+  color: var(--medical-accent);
+  font-size: 12px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.medical-attention-form .medical-search-results span {
+  color: var(--medical-text);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+/* DIAGNÓSTICO SELECCIONADO */
+
+.medical-selected {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 12px 14px;
+  border: 1px solid var(--medical-selected-border);
+  border-left: 3px solid var(--medical-primary);
+  background: var(--medical-selected-bg);
+  border-radius: 7px;
+}
+
+.medical-attention-form .medical-selected > span {
+  color: var(--medical-accent);
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.medical-attention-form .medical-selected strong {
+  color: var(--medical-heading);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.medical-attention-form .medical-selected button {
+  padding: 4px 0;
+  background: transparent;
+  border: 0;
+  color: var(--medical-error-text);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* CASILLAS DE VERIFICACIÓN */
+
+.medical-attention-form .medical-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  color: var(--medical-text);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.medical-attention-form .medical-checkbox input {
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  margin: 0;
+  accent-color: var(--medical-primary);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+/* EDITOR DE MEDICAMENTOS */
+
+.medical-medication-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px;
+  border: 1px solid var(--medical-border);
+  border-radius: 8px;
+  background: var(--medical-background);
+}
+
+.medical-attention-form .medical-medication-editor h5,
+.medical-attention-form .medical-medications-list h5,
+.medical-attention-form .medical-review h5 {
+  margin: 0;
+  color: var(--medical-heading);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.medical-medications-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.medical-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--medical-border);
+  border-radius: 7px;
+}
+
+.medical-table {
+  width: 100%;
+  min-width: 620px;
+  border-collapse: collapse;
+  font-size: 12px;
+  text-align: left;
+  background: var(--medical-surface);
+}
+
+.medical-attention-form .medical-table thead {
+  background: var(--medical-background);
+}
+
+.medical-attention-form .medical-table th {
+  padding: 10px;
+  background: var(--medical-background);
+  color: var(--medical-heading);
+  font-weight: 600;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--medical-border);
+}
+
+.medical-attention-form .medical-table td {
+  padding: 11px 10px;
+  background: var(--medical-surface);
+  color: var(--medical-text);
+  vertical-align: top;
+  border-bottom: 1px solid var(--medical-border);
+  overflow-wrap: anywhere;
+}
+
+.medical-attention-form .medical-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.medical-attention-form .medical-table tbody tr:hover td {
+  background: var(--medical-background);
+}
+
+.medical-attention-form .medical-table td strong {
+  display: block;
+  color: var(--medical-heading);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.medical-attention-form .medical-table td small {
+  display: block;
+  margin-top: 3px;
+  color: var(--medical-muted);
+  font-size: 11px;
+}
+
+.medical-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.medical-attention-form .medical-row-actions button {
+  padding: 3px;
+  border: 0;
+  background: transparent;
+  color: var(--medical-accent);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.medical-attention-form .medical-row-actions button:last-child {
+  color: var(--medical-error-text);
+}
+
+/* RESUMEN FINAL */
+
+.medical-review {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  background: var(--medical-background);
+  border: 1px solid var(--medical-border);
+  border-radius: 8px;
+}
+
+.medical-review > div {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  gap: 10px;
+  padding-top: 9px;
+  border-top: 1px solid var(--medical-border);
+}
+
+.medical-attention-form .medical-review span {
+  color: var(--medical-muted);
+  font-size: 12px;
+}
+
+.medical-attention-form .medical-review strong {
+  color: var(--medical-heading);
+  font-size: 12px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+/* ESTADOS Y MENSAJES */
+
+.medical-attention-form .medical-empty {
+  margin: 0;
+  padding: 20px;
+  border: 1px dashed var(--medical-border);
+  border-radius: 8px;
+  text-align: center;
+  background: var(--medical-background);
+  color: var(--medical-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.medical-attention-form .medical-error,
+.medical-attention-form .medical-field .medical-error {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--medical-error-border);
+  border-radius: 7px;
+  background: var(--medical-error-bg);
+  color: var(--medical-error-text);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+/* BOTONES Y NAVEGACIÓN INFERIOR */
+
+.medical-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-top: 14px;
+  border-top: 1px solid var(--medical-border);
+}
+
+.medical-navigation,
+.medical-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.medical-attention-form .medical-primary-button,
+.medical-attention-form .medical-secondary-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 8px 14px;
+  border-radius: 7px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.18s ease;
+}
+
+.medical-attention-form .medical-primary-button {
+  border: 1px solid var(--medical-primary);
+  background: var(--medical-primary);
+  color: #ffffff;
+}
+
+.medical-attention-form .medical-primary-button:hover {
+  background: var(--medical-primary-dark);
+}
+
+.medical-attention-form .medical-secondary-button {
+  border: 1px solid var(--medical-border);
+  background: var(--medical-control);
+  color: var(--medical-text);
+}
+
+.medical-attention-form .medical-secondary-button:hover {
+  background: var(--medical-background);
+}
+
+.medical-attention-form button:focus-visible {
+  outline: 2px solid var(--medical-accent);
+  outline-offset: 2px;
+}
+
+.medical-attention-form button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* DETALLE DEL HISTORIAL CLÍNICO */
+
+.clinical-history-attention-detail {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.clinical-history-attention-detail p {
+  white-space: pre-wrap;
+}
+
+.clinical-history-attention-detail .clinical-history-detail-block {
+  min-width: 0;
+}
+
+/* ADAPTACIÓN A PANTALLAS PEQUEÑAS */
+
+@media (max-width: 1100px) {
+  .medical-attention-tabs {
+    display: flex;
+    overflow-x: auto;
+  }
+
+  .medical-attention-form .medical-tab {
+    flex: 1 0 auto;
+    padding: 8px 12px;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 768px) {
+  .medical-attention-form {
+    padding: 14px;
+    margin: 10px;
+    gap: 14px;
+  }
+
+  .medical-patient-context {
+    grid-template-columns: 1fr;
+  }
+
+  .medical-vitals-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .medical-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .medical-attention-form .medical-attention-heading h3 {
+    font-size: 16px;
+  }
+
+  .medical-review > div {
+    grid-template-columns: 1fr;
+    gap: 5px;
+  }
+}
+
+@media (max-width: 480px) {
+  .medical-attention-form {
+    padding: 10px;
+    margin: 8px;
+  }
+
+  .medical-vitals-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .medical-attention-heading {
+    flex-direction: column;
+  }
+
+  .medical-footer {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .medical-navigation {
+    width: 100%;
+  }
+
+  .medical-navigation > button {
+    flex: 1;
+  }
+
+  .medical-medication-editor {
+    padding: 10px;
+  }
+}
+/* CORRECCIÓN DE RESULTADOS DE CATÁLOGOS */
+
+.medical-attention-form .medical-search-results {
+  max-height: 260px;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.medical-attention-form .medical-search-results button {
+  flex: 0 0 auto;
+  height: auto;
+  min-height: 58px;
+  max-height: none;
+  padding: 10px 12px;
+  white-space: normal;
+  overflow: visible;
+}
+
+.medical-attention-form .medical-search-results strong,
+.medical-attention-form .medical-search-results span {
+  display: block;
+  width: 100%;
+  height: auto;
+  white-space: normal;
+  overflow: visible;
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}

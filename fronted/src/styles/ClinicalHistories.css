@@ -348,3 +348,9 @@ html[data-theme="dark"] .clinical-histories-patient-card { border-color: var(--s
 html[data-theme="dark"] .clinical-histories-patient-card:hover { background: #29445e; }
 html[data-theme="dark"] .clinical-histories-patient-avatar { background: var(--s007-control); color: #58d8df; }
 html[data-theme="dark"] .clinical-histories-back-button { background: var(--s007-control); border-color: var(--s007-border); color: var(--s007-heading); }
+
+.clinical-histories-search-section,.clinical-histories-results { padding: 16px; border-radius: var(--s007-radius); }
+.clinical-histories-search-heading h2,.clinical-histories-results-heading h2 { font-size: var(--s007-font-main); font-weight: 600; }
+.clinical-histories-search-heading p,.clinical-histories-results-heading p,.clinical-histories-patient-main span,.clinical-histories-patient-contact { font-size: var(--s007-font-muted); }
+.clinical-histories-search-box input,.clinical-histories-open-button { min-height: var(--s007-control-height); font-size: var(--s007-font-table); }
+.clinical-histories-patient-card { min-height: 0; padding: 10px 12px; border-radius: var(--s007-radius); }

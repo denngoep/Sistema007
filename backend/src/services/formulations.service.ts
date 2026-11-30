@@ -1,4 +1,5 @@
 import type { Prisma } from '../generated/prisma/client';
+
 import {
   BadRequestException,
   Injectable,
@@ -16,6 +17,82 @@ export class FormulationsService {
     private readonly formulationsRepository: FormulationsRepository,
   ) {}
 
+  // VALIDAR DIAGNÓSTICO CONTRA EL CATÁLOGO OFICIAL CIE-10
+
+  async resolveCatalogDiagnosis(
+    codigoCie10: string,
+    tx?: Prisma.TransactionClient,
+  ) {
+    const codigo = codigoCie10?.trim().replace(/\./g, '').toUpperCase();
+
+    if (!codigo) {
+      throw new BadRequestException('El código CIE-10 es obligatorio');
+    }
+
+    const catalogDiagnosis =
+      await this.formulationsRepository.findCatalogDiagnosisByCode(codigo, tx);
+
+    if (!catalogDiagnosis) {
+      throw new BadRequestException(
+        'El código CIE-10 no existe o no se encuentra habilitado en el catálogo oficial',
+      );
+    }
+
+    return catalogDiagnosis;
+  }
+
+  // VALIDAR DIAGNÓSTICO EXISTENTE DEL PACIENTE
+
+  async validatePatientDiagnosis(
+    patientId: number,
+    diagnosisId: number,
+    tx?: Prisma.TransactionClient,
+  ) {
+    const patient = await this.formulationsRepository.findPatientById(
+      patientId,
+      tx,
+    );
+
+    if (!patient) {
+      throw new NotFoundException('Paciente no encontrado');
+    }
+
+    if (!patient.activo) {
+      throw new BadRequestException('El paciente se encuentra inactivo');
+    }
+
+    if (!patient.historiaClinica) {
+      throw new NotFoundException(
+        'El paciente no tiene una historia clínica registrada',
+      );
+    }
+
+    const diagnosis = await this.formulationsRepository.findDiagnosisById(
+      diagnosisId,
+      tx,
+    );
+
+    if (!diagnosis) {
+      throw new NotFoundException('El diagnóstico indicado no existe');
+    }
+
+    if (diagnosis.historiaClinicaId !== patient.historiaClinica.id) {
+      throw new BadRequestException(
+        'El diagnóstico no pertenece a la historia clínica del paciente',
+      );
+    }
+
+    if (!diagnosis.activo) {
+      throw new BadRequestException(
+        'El diagnóstico indicado no se encuentra activo',
+      );
+    }
+
+    return diagnosis;
+  }
+
+  // REGISTRAR FORMULACIÓN MÉDICA
+
   async createFormulation(
     createFormulationDto: CreateFormulationDto,
     tx?: Prisma.TransactionClient,
@@ -28,29 +105,35 @@ export class FormulationsService {
         'La formulación debe incluir al menos un medicamento',
       );
     }
+
     const validations = createFormulationDto.medicamentos.map(
       (medication, index) => {
         const result = validateMedication(
           medication,
           createFormulationDto.indicaciones,
         );
+
         return {
           errors: result.errors.map(
             (message) => `Medicamento ${index + 1}: ${message}`,
           ),
+
           warnings: result.warnings.map(
             (message) => `Medicamento ${index + 1}: ${message}`,
           ),
         };
       },
     );
+
     const errors = validations.flatMap((result) => result.errors);
+
     if (errors.length) {
       throw new BadRequestException({
         message: errors,
         codigo: 'FORMULACION_INCONSISTENTE',
       });
     }
+
     const clinicalCare = await this.formulationsRepository.findClinicalCareById(
       createFormulationDto.atencionClinicaId,
       tx,
@@ -86,6 +169,8 @@ export class FormulationsService {
         );
       }
 
+      // VALIDACIÓN DEL ESQUEMA TERAPÉUTICO
+
       if (diagnosis.requiereEsquema) {
         const activeScheme = diagnosis.esquemas[0];
 
@@ -119,11 +204,14 @@ export class FormulationsService {
       createFormulationDto,
       tx,
     );
+
     return {
       ...formulation,
       advertenciasValidacion: validations.flatMap((result) => result.warnings),
     };
   }
+
+  // REGISTRAR NUEVO DIAGNÓSTICO
 
   async createPatientDiagnosis(
     createPatientDiagnosisDto: CreatePatientDiagnosisDto,
@@ -148,6 +236,8 @@ export class FormulationsService {
       );
     }
 
+    // VALIDAR ATENCIÓN CLÍNICA ASOCIADA
+
     if (createPatientDiagnosisDto.atencionClinicaId) {
       const clinicalCare =
         await this.formulationsRepository.findClinicalCareById(
@@ -166,30 +256,32 @@ export class FormulationsService {
       }
     }
 
-    const nombre = createPatientDiagnosisDto.nombre.trim();
+    // CONSULTAR DIAGNÓSTICO OFICIAL
 
-    if (!nombre) {
-      throw new BadRequestException('El nombre del diagnóstico es obligatorio');
+    const catalogDiagnosis = await this.resolveCatalogDiagnosis(
+      createPatientDiagnosisDto.codigoCie10,
+      tx,
+    );
+
+    const nombre = catalogDiagnosis.nombre;
+    const codigoCie10 = catalogDiagnosis.codigo;
+
+    // VALIDAR DUPLICIDAD DE DIAGNÓSTICOS ACTIVOS
+
+    const existingDiagnosis =
+      await this.formulationsRepository.findDiagnosisByCodeAndPatient(
+        createPatientDiagnosisDto.pacienteId,
+        codigoCie10,
+        tx,
+      );
+
+    if (existingDiagnosis) {
+      throw new BadRequestException(
+        'El paciente ya tiene registrado un diagnóstico activo con este código CIE-10. Seleccione el diagnóstico existente.',
+      );
     }
 
-    const codigoCie10 = createPatientDiagnosisDto.codigoCie10
-      ?.trim()
-      .toUpperCase();
-
-    if (codigoCie10) {
-      const existingDiagnosis =
-        await this.formulationsRepository.findDiagnosisByCodeAndPatient(
-          createPatientDiagnosisDto.pacienteId,
-          codigoCie10,
-          tx,
-        );
-
-      if (existingDiagnosis) {
-        throw new BadRequestException(
-          'El paciente ya tiene registrado un diagnóstico activo con este código CIE-10',
-        );
-      }
-    }
+    // GUARDAR INFORMACIÓN OFICIAL DEL CATÁLOGO
 
     const diagnosis = await this.formulationsRepository.createPatientDiagnosis(
       patient.historiaClinica.id,
@@ -206,6 +298,8 @@ export class FormulationsService {
       diagnostico: diagnosis,
     };
   }
+
+  // CONSULTAR DIAGNÓSTICOS ACTIVOS
 
   async getActiveDiagnosesByPatient(patientId: number) {
     const patient =
@@ -224,6 +318,8 @@ export class FormulationsService {
       diagnosticos: diagnoses,
     };
   }
+
+  // CONSULTAR FORMULACIONES VIGENTES
 
   async getActiveFormulationsByPatient(patientId: number) {
     const patient =

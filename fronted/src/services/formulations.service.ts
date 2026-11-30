@@ -18,6 +18,45 @@ export interface CreateFormulationData {
   medicamentos: FormulationMedication[];
 }
 
+// CATÁLOGO OFICIAL CIE-10
+
+export interface CatalogDiagnosis {
+  id: number;
+  codigo: string;
+  nombre: string;
+  descripcion: string | null;
+  aplicaSexo: string | null;
+  edadMinima: string | null;
+  edadMaxima: string | null;
+  fuente: string;
+}
+
+export interface CatalogDiagnosesResponse {
+  totalResultados: number;
+  diagnosticos: CatalogDiagnosis[];
+}
+
+// CATÁLOGO DE MEDICAMENTOS
+
+export interface CatalogMedication {
+  id: number;
+  nombre: string;
+  concentracion: string | null;
+  formaFarmaceutica: string | null;
+  viaAdministracion: string | null;
+  origen: "INTERNO" | "IUM_SISPRO";
+  codigoIumNivelI: string | null;
+  presentacionFuente: string | null;
+  camposPendientesConfirmacion?: string[];
+}
+
+export interface CatalogMedicationsResponse {
+  totalResultados: number;
+  medicamentos: CatalogMedication[];
+}
+
+// DIAGNÓSTICOS DEL PACIENTE
+
 export interface PatientDiagnosis {
   id: number;
   historiaClinicaId: number;
@@ -35,7 +74,7 @@ export interface CreatePatientDiagnosisData {
   pacienteId: number;
   atencionClinicaId?: number;
   nombre: string;
-  codigoCie10?: string;
+  codigoCie10: string;
   tipo: "AGUDO" | "CRONICO" | "OTRO";
   requiereEsquema?: boolean;
   observaciones?: string;
@@ -55,11 +94,18 @@ export interface ActiveDiagnosesResponse {
     apellidos: string;
     activo: boolean;
   };
+
   totalDiagnosticos: number;
   diagnosticos: PatientDiagnosis[];
 }
 
-const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:3000").replace(/\/$/, "");
+// CONFIGURACIÓN DE LA API
+
+const API_URL = (
+  import.meta.env.VITE_API_URL || "http://localhost:3000"
+).replace(/\/$/, "");
+
+// SOLICITUDES AUTENTICADAS
 
 async function authenticatedFetch(
   input: RequestInfo | URL,
@@ -68,13 +114,22 @@ async function authenticatedFetch(
   const token = localStorage.getItem("token");
 
   if (!token) {
-    throw new Error("Debes iniciar sesión para acceder a la información clínica");
+    throw new Error(
+      "Debes iniciar sesión para acceder a la información clínica",
+    );
   }
 
   const headers = new Headers(init.headers);
+
   headers.set("Authorization", `Bearer ${token}`);
-  return fetch(input, { ...init, headers });
+
+  return fetch(input, {
+    ...init,
+    headers,
+  });
 }
+
+// PROCESAR RESPUESTAS DEL BACKEND
 
 async function getResponseData(response: Response) {
   const data = await response.json();
@@ -92,6 +147,78 @@ async function getResponseData(response: Response) {
   return data;
 }
 
+// BUSCAR DIAGNÓSTICOS EN EL CATÁLOGO OFICIAL CIE-10
+
+export async function searchCatalogDiagnoses(
+  search: string,
+  signal?: AbortSignal,
+): Promise<CatalogDiagnosis[]> {
+  const term = search.trim();
+
+  if (term.length < 2) {
+    return [];
+  }
+
+  const params = new URLSearchParams({
+    search: term,
+  });
+
+  const response = await authenticatedFetch(
+    `${API_URL}/formulations/catalog/cie10?${params.toString()}`,
+    {
+      method: "GET",
+      signal,
+    },
+  );
+
+  const data: CatalogDiagnosesResponse = await getResponseData(response);
+
+  if (!Array.isArray(data?.diagnosticos)) {
+    throw new Error(
+      "La respuesta del catálogo CIE-10 no tiene el formato esperado",
+    );
+  }
+
+  return data.diagnosticos;
+}
+
+// BUSCAR MEDICAMENTOS EN EL CATÁLOGO
+
+export async function searchCatalogMedications(
+  search: string,
+  signal?: AbortSignal,
+): Promise<CatalogMedication[]> {
+  const term = search.trim();
+
+  if (term.length < 2) {
+    return [];
+  }
+
+  const params = new URLSearchParams({
+    search: term,
+  });
+
+  const response = await authenticatedFetch(
+    `${API_URL}/formulations/catalog/medications?${params.toString()}`,
+    {
+      method: "GET",
+      signal,
+    },
+  );
+
+  const data: CatalogMedicationsResponse = await getResponseData(response);
+
+  if (!Array.isArray(data?.medicamentos)) {
+    throw new Error(
+      "La respuesta del catálogo de medicamentos no tiene el formato esperado",
+    );
+  }
+
+  return data.medicamentos;
+}
+
+// REGISTRAR FORMULACIÓN MÉDICA
+
 export async function createFormulation(formulation: CreateFormulationData) {
   const response = await authenticatedFetch(`${API_URL}/formulations`, {
     method: "POST",
@@ -104,19 +231,26 @@ export async function createFormulation(formulation: CreateFormulationData) {
   return getResponseData(response);
 }
 
+// REGISTRAR DIAGNÓSTICO DEL PACIENTE
+
 export async function createPatientDiagnosis(
   diagnosis: CreatePatientDiagnosisData,
 ): Promise<CreatePatientDiagnosisResponse> {
-  const response = await authenticatedFetch(`${API_URL}/formulations/diagnoses`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
+  const response = await authenticatedFetch(
+    `${API_URL}/formulations/diagnoses`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(diagnosis),
     },
-    body: JSON.stringify(diagnosis),
-  });
+  );
 
   return getResponseData(response);
 }
+
+// CONSULTAR DIAGNÓSTICOS ACTIVOS DEL PACIENTE
 
 export async function getActiveDiagnosesByPatient(
   patientId: number,
@@ -127,6 +261,8 @@ export async function getActiveDiagnosesByPatient(
 
   return getResponseData(response);
 }
+
+// CONSULTAR FORMULACIONES VIGENTES DEL PACIENTE
 
 export async function getActiveFormulationsByPatient(patientId: number) {
   const response = await authenticatedFetch(

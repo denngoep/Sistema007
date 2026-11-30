@@ -2,6 +2,20 @@ import type { Prisma } from '../generated/prisma/client';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 
+export interface ClinicalAttentionDetails {
+  enfermedadActual?: string;
+  examenFisico?: string;
+  planManejo?: string;
+  presionSistolica?: number;
+  presionDiastolica?: number;
+  frecuenciaCardiaca?: number;
+  frecuenciaRespiratoria?: number;
+  temperatura?: number;
+  saturacionOxigeno?: number;
+  peso?: number;
+  talla?: number;
+}
+
 @Injectable()
 export class ClinicalHistoryRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -9,8 +23,12 @@ export class ClinicalHistoryRepository {
   transaction<T>(
     work: (tx: Prisma.TransactionClient) => Promise<T>,
   ): Promise<T> {
-    return this.prisma.$transaction(work, { isolationLevel: 'Serializable' });
+    return this.prisma.$transaction(work, {
+      isolationLevel: 'Serializable',
+    });
   }
+
+  // CONSULTAR HISTORIA CLÍNICA DEL PACIENTE
 
   async findByPatientId(pacienteId: number, tx?: Prisma.TransactionClient) {
     const paciente = await (tx ?? this.prisma).paciente.findUnique({
@@ -41,7 +59,10 @@ export class ClinicalHistoryRepository {
                 formulaciones: {
                   include: {
                     diagnosticoPaciente: {
-                      select: { codigoCie10: true, nombre: true },
+                      select: {
+                        codigoCie10: true,
+                        nombre: true,
+                      },
                     },
                     medicamentos: {
                       select: {
@@ -58,7 +79,9 @@ export class ClinicalHistoryRepository {
                       },
                     },
                   },
-                  orderBy: { fechaFormulacion: 'desc' },
+                  orderBy: {
+                    fechaFormulacion: 'desc',
+                  },
                 },
               },
               orderBy: {
@@ -86,9 +109,12 @@ export class ClinicalHistoryRepository {
         correo: paciente.correo,
         activo: paciente.activo,
       },
+
       historiaClinica: paciente.historiaClinica,
     };
   }
+
+  // REGISTRAR ATENCIÓN CLÍNICA
 
   async createClinicalAttention(
     historiaClinicaId: number,
@@ -99,17 +125,45 @@ export class ClinicalHistoryRepository {
     diagnostico?: string,
     observaciones?: string,
     tx?: Prisma.TransactionClient,
+    details?: ClinicalAttentionDetails,
   ) {
     return (tx ?? this.prisma).atencionClinica.create({
       data: {
         historiaClinicaId,
         profesionalId,
         numeroIngreso,
+
+        // Valoración clínica
+
         motivoConsulta,
+        enfermedadActual: details?.enfermedadActual?.trim() || null,
         evolucion,
+        examenFisico: details?.examenFisico?.trim() || null,
         diagnostico,
+        planManejo: details?.planManejo?.trim() || null,
         observaciones,
+
+        // Signos vitales
+
+        presionSistolica: details?.presionSistolica ?? null,
+
+        presionDiastolica: details?.presionDiastolica ?? null,
+
+        frecuenciaCardiaca: details?.frecuenciaCardiaca ?? null,
+
+        frecuenciaRespiratoria: details?.frecuenciaRespiratoria ?? null,
+
+        temperatura: details?.temperatura ?? null,
+
+        saturacionOxigeno: details?.saturacionOxigeno ?? null,
+
+        // Datos antropométricos
+
+        peso: details?.peso ?? null,
+
+        talla: details?.talla ?? null,
       },
+
       include: {
         profesional: {
           select: {
@@ -121,6 +175,8 @@ export class ClinicalHistoryRepository {
       },
     });
   }
+
+  // CONSULTAR PROFESIONAL RESPONSABLE
 
   async findProfessionalById(
     profesionalId: number,
@@ -139,6 +195,8 @@ export class ClinicalHistoryRepository {
     });
   }
 
+  // VERIFICAR NÚMERO DE INGRESO
+
   async findAttentionByAdmissionNumber(
     numeroIngreso: string,
     tx?: Prisma.TransactionClient,
@@ -149,6 +207,8 @@ export class ClinicalHistoryRepository {
       },
     });
   }
+
+  // CONSULTAR ÚLTIMA ATENCIÓN REGISTRADA
 
   async findLastClinicalAttention(tx?: Prisma.TransactionClient) {
     return (tx ?? this.prisma).atencionClinica.findFirst({

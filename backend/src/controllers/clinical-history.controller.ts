@@ -20,6 +20,11 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CreateClinicalEncounterDto } from '../dto/create-clinical-encounter.dto';
 import { ClinicalEncounterService } from '../services/clinical-encounter.service';
 import { hasFunctionalTestAccess } from '../testing/functional-test-access.service';
+import {
+  hasAuthorizedRole,
+  type PermissionKey,
+} from '../auth/authorization.policy';
+import { RolUsuario } from '../generated/prisma/enums';
 
 type AuthenticatedRequest = Request & {
   user?: {
@@ -41,6 +46,7 @@ export class ClinicalHistoryController {
   private async requireClinicalAccess(
     request: AuthenticatedRequest,
     allowedRoles: string[],
+    permission: PermissionKey,
   ): Promise<number> {
     const usuarioId = request.user?.sub;
 
@@ -53,6 +59,8 @@ export class ClinicalHistoryController {
       select: {
         activo: true,
         rol: true,
+        roles: { select: { rol: true } },
+        permisos: { select: { permiso: true, permitido: true } },
       },
     });
 
@@ -61,7 +69,7 @@ export class ClinicalHistoryController {
     }
 
     if (
-      !allowedRoles.includes(usuario.rol) &&
+      !hasAuthorizedRole(usuario, allowedRoles as RolUsuario[], permission) &&
       !(await hasFunctionalTestAccess(this.prisma, usuarioId))
     ) {
       throw new ForbiddenException(
@@ -79,11 +87,11 @@ export class ClinicalHistoryController {
   ) {
     // El administrador puede supervisar información clínica, pero no registrar
     // actuaciones. La responsabilidad profesional se conserva en los POST.
-    await this.requireClinicalAccess(request, [
-      'ADMINISTRADOR',
-      'MEDICO',
-      'ENFERMERO',
-    ]);
+    await this.requireClinicalAccess(
+      request,
+      ['ADMINISTRADOR', 'MEDICO', 'ENFERMERO'],
+      'CLINICAL_READ',
+    );
 
     return this.clinicalHistoryService.getClinicalHistoryByPatientId(patientId);
   }
@@ -93,7 +101,11 @@ export class ClinicalHistoryController {
     @Req() request: AuthenticatedRequest,
     @Body() createClinicalAttentionDto: CreateClinicalAttentionDto,
   ) {
-    const profesionalId = await this.requireClinicalAccess(request, ['MEDICO']);
+    const profesionalId = await this.requireClinicalAccess(
+      request,
+      ['MEDICO'],
+      'CLINICAL_WRITE',
+    );
 
     return this.clinicalHistoryService.createClinicalAttention(
       createClinicalAttentionDto,
@@ -106,7 +118,11 @@ export class ClinicalHistoryController {
     @Req() request: AuthenticatedRequest,
     @Body() dto: CreateClinicalEncounterDto,
   ) {
-    const profesionalId = await this.requireClinicalAccess(request, ['MEDICO']);
+    const profesionalId = await this.requireClinicalAccess(
+      request,
+      ['MEDICO'],
+      'CLINICAL_WRITE',
+    );
     return this.clinicalEncounterService.create(dto, profesionalId);
   }
 }
