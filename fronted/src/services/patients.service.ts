@@ -11,7 +11,24 @@ export interface Patient {
   createdAt: string;
   updatedAt: string;
 }
-export interface PatientPage { patients: Patient[]; total: number; page: number; limit: number; totalPages: number; }
+
+export interface PatientPage {
+  patients: Patient[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
+export interface PatientSearchFilters {
+  search?: string;
+  numeroIngreso?: string;
+  numeroDocumento?: string;
+  nombre?: string;
+  estado?: string;
+  page: number;
+  limit: number;
+}
 
 export interface CreatePatientRequest {
   tipoDocumento: string;
@@ -43,9 +60,12 @@ export interface UpdatePatientResponse {
   patient: Patient;
 }
 
-const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:3000").replace(/\/$/, "");
+const API_URL = (
+  import.meta.env.VITE_API_URL || "http://localhost:3000"
+).replace(/\/$/, "");
 
-// Obtener el token JWT de la sesión actual.
+// AUTENTICACIÓN
+
 function getAuthHeaders(): Record<string, string> {
   const token = localStorage.getItem("token");
 
@@ -58,7 +78,8 @@ function getAuthHeaders(): Record<string, string> {
   };
 }
 
-// Procesar las respuestas del backend.
+// PROCESAMIENTO DE RESPUESTAS
+
 async function getResponseData(response: Response) {
   const data = await response.json();
 
@@ -71,17 +92,26 @@ async function getResponseData(response: Response) {
       );
     }
 
+    if (response.status === 403) {
+      throw new Error(
+        Array.isArray(message)
+          ? message.join(", ")
+          : message || "No tienes permisos para realizar esta consulta.",
+      );
+    }
+
     throw new Error(
       Array.isArray(message)
         ? message.join(", ")
-        : message || "Ocurrió un error al procesar la solicitud",
+        : message || "Ocurrió un error al procesar la solicitud.",
     );
   }
 
   return data;
 }
 
-// Consultar pacientes.
+// CONSULTA GENERAL DE PACIENTES
+
 export async function getPatients(): Promise<Patient[]> {
   const response = await fetch(`${API_URL}/patients`, {
     method: "GET",
@@ -91,12 +121,39 @@ export async function getPatients(): Promise<Patient[]> {
   return getResponseData(response);
 }
 
-export async function searchPatients(filters: { search?: string; estado?: string; page: number; limit: number }): Promise<PatientPage> {
-  const query = new URLSearchParams(); Object.entries(filters).forEach(([key, value]) => { if (value !== undefined && String(value) !== "") query.set(key, String(value)); });
-  return getResponseData(await fetch(`${API_URL}/patients/search?${query}`, { method: 'GET', headers: getAuthHeaders(), cache: 'no-store' }));
+// BÚSQUEDA PAGINADA Y FILTROS
+
+export async function searchPatients(
+  filters: PatientSearchFilters,
+): Promise<PatientPage> {
+  const query = new URLSearchParams();
+
+  Object.entries(filters).forEach(([key, value]) => {
+    if (value === undefined || value === null) {
+      return;
+    }
+
+    const normalizedValue = String(value).trim();
+
+    if (normalizedValue !== "") {
+      query.set(key, normalizedValue);
+    }
+  });
+
+  const response = await fetch(
+    `${API_URL}/patients/search?${query.toString()}`,
+    {
+      method: "GET",
+      headers: getAuthHeaders(),
+      cache: "no-store",
+    },
+  );
+
+  return getResponseData(response);
 }
 
-// Registrar un paciente.
+// REGISTRAR PACIENTE
+
 export async function createPatient(
   patientData: CreatePatientRequest,
 ): Promise<CreatePatientResponse> {
@@ -112,7 +169,8 @@ export async function createPatient(
   return getResponseData(response);
 }
 
-// Actualizar los datos de un paciente.
+// ACTUALIZAR PACIENTE
+
 export async function updatePatient(
   id: number,
   patientData: UpdatePatientRequest,

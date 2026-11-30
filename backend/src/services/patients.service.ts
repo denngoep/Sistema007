@@ -1,9 +1,12 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+} from '@nestjs/common';
 
 import { PatientsRepository } from '../repositories/patients.repository';
 import { CreatePatientDto } from '../dto/create-patient.dto';
 import { UpdatePatientDto } from '../dto/update-patient.dto';
-import { BadRequestException } from '@nestjs/common';
 import type { Prisma } from '../generated/prisma/client';
 
 @Injectable()
@@ -14,35 +17,120 @@ export class PatientsService {
     return this.patientsRepository.findAll();
   }
 
-  async searchPatients(query: Record<string, string | undefined>) {
+  // CONSULTA PAGINADA DE PACIENTES
+
+  async searchPatients(
+    query: Record<string, string | undefined>,
+    allowClinicalSearch = false,
+  ) {
     const page = Number(query.page ?? 1);
     const limit = Number(query.limit ?? 10);
+
     if (
       !Number.isSafeInteger(page) ||
       page < 1 ||
-      ![10, 20, 50].includes(limit)
-    )
+      ![10, 20, 25, 50].includes(limit)
+    ) {
       throw new BadRequestException('Paginación no válida');
-    if (query.estado && !['ACTIVO', 'INACTIVO'].includes(query.estado))
+    }
+
+    if (query.estado && !['ACTIVO', 'INACTIVO'].includes(query.estado)) {
       throw new BadRequestException('Estado no válido');
+    }
+
     const search = query.search?.trim();
-    const where: Prisma.PacienteWhereInput = {
-      ...(query.estado ? { activo: query.estado === 'ACTIVO' } : {}),
-      ...(search
-        ? {
-            OR: [
-              { nombres: { contains: search } },
-              { apellidos: { contains: search } },
-              { numeroDocumento: { contains: search } },
-            ],
-          }
-        : {}),
-    };
+    const numeroDocumento = query.numeroDocumento?.trim();
+    const nombre = query.nombre?.trim();
+    const numeroIngreso = query.numeroIngreso?.trim();
+
+    if (numeroIngreso && !allowClinicalSearch) {
+      throw new BadRequestException(
+        'La búsqueda por ingreso requiere acceso clínico autorizado',
+      );
+    }
+
+    const conditions: Prisma.PacienteWhereInput[] = [];
+
+    // FILTRO POR ESTADO
+
+    if (query.estado) {
+      conditions.push({
+        activo: query.estado === 'ACTIVO',
+      });
+    }
+
+    // BÚSQUEDA GENERAL
+
+    if (search) {
+      conditions.push({
+        OR: [
+          { nombres: { contains: search } },
+          { apellidos: { contains: search } },
+          { numeroDocumento: { contains: search } },
+        ],
+      });
+    }
+
+    // FILTRO POR DOCUMENTO
+
+    if (numeroDocumento) {
+      conditions.push({
+        numeroDocumento: {
+          contains: numeroDocumento,
+        },
+      });
+    }
+
+    // FILTRO POR NOMBRE Y APELLIDO
+
+    if (nombre) {
+      const palabras = nombre.split(/\s+/).filter(Boolean);
+
+      for (const palabra of palabras) {
+        conditions.push({
+          OR: [
+            {
+              nombres: {
+                contains: palabra,
+              },
+            },
+            {
+              apellidos: {
+                contains: palabra,
+              },
+            },
+          ],
+        });
+      }
+    }
+
+    // FILTRO POR INGRESO CLÍNICO
+
+    if (numeroIngreso) {
+      conditions.push({
+        historiaClinica: {
+          is: {
+            atenciones: {
+              some: {
+                numeroIngreso: {
+                  equals: numeroIngreso,
+                },
+              },
+            },
+          },
+        },
+      });
+    }
+
+    const where: Prisma.PacienteWhereInput =
+      conditions.length > 0 ? { AND: conditions } : {};
+
     const [total, patients] = await this.patientsRepository.findPage(
       where,
       page,
       limit,
     );
+
     return {
       patients,
       total,
@@ -51,6 +139,8 @@ export class PatientsService {
       totalPages: Math.ceil(total / limit),
     };
   }
+
+  // ACTUALIZACIÓN DE PACIENTES
 
   async updatePatient(id: number, updatePatientDto: UpdatePatientDto) {
     if (updatePatientDto.numeroDocumento) {
@@ -93,6 +183,8 @@ export class PatientsService {
       patient,
     };
   }
+
+  // REGISTRO DE PACIENTES
 
   async createPatient(createPatientDto: CreatePatientDto) {
     const existingPatient = await this.patientsRepository.findByDocument(
