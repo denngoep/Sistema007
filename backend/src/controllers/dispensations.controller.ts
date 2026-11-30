@@ -34,6 +34,8 @@ import { ValidateDispensationDto } from '../dto/validate-dispensation.dto';
 
 import { DispensationsService } from '../services/dispensations.service';
 import { hasFunctionalTestAccess } from '../testing/functional-test-access.service';
+import { hasAuthorizedRole } from '../auth/authorization.policy';
+import { RolUsuario } from '../generated/prisma/enums';
 
 type AuthenticatedRequest = {
   user?: {
@@ -77,6 +79,8 @@ export class DispensationsController {
         activo: true,
 
         rol: true,
+        roles: { select: { rol: true } },
+        permisos: { select: { permiso: true, permitido: true } },
       },
     });
 
@@ -99,7 +103,11 @@ export class DispensationsController {
     }
 
     if (
-      !rolesAutorizados.includes(usuario.rol) &&
+      !hasAuthorizedRole(
+        usuario,
+        rolesAutorizados as RolUsuario[],
+        includeAdministrator ? 'DISPENSATION_READ' : 'DISPENSATION_WRITE',
+      ) &&
       !(await hasFunctionalTestAccess(this.prisma, usuarioId))
     ) {
       throw new ForbiddenException(
@@ -215,12 +223,11 @@ export class DispensationsController {
   @Get()
   async history(
     @Req() req: AuthenticatedRequest,
-    @Query('documento') document = '',
-    @Query('page') page = '1',
+    @Query() query: Record<string, string | undefined>,
   ) {
     await this.requireDispensationAccess(req, true);
 
-    return this.documents.history(document, Number(page));
+    return this.documents.history(query);
   }
 
   @Get('requests/:key')

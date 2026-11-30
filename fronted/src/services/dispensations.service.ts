@@ -403,6 +403,30 @@ export interface DispensationHistoryRow {
   }>;
 }
 
+export interface DispensationHistoryFilters {
+  documento?: string;
+  paciente?: string;
+  nombre?: string;
+  ingreso?: string;
+  dispensacion?: string;
+  medicamento?: string;
+  estado?: string;
+  estadoDocumental?: string;
+  bodegaId?: string;
+  desde?: string;
+  hasta?: string;
+  page?: number;
+  limit?: number;
+}
+
+export interface DispensationHistoryResponse {
+  items: DispensationHistoryRow[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+}
+
 // CONTROL DE IDEMPOTENCIA
 
 function intentStorageKey() {
@@ -449,12 +473,15 @@ export async function recoverDispensation() {
 // HISTORIAL DE DISPENSACIONES
 
 export async function getDispensationHistory(
-  document = "",
-  page = 1,
-): Promise<DispensationHistoryRow[]> {
+  filters: DispensationHistoryFilters = {},
+): Promise<DispensationHistoryResponse> {
+  const query = new URLSearchParams();
+  Object.entries({ page: 1, limit: 10, ...filters }).forEach(([key, value]) => {
+    if (value !== undefined && value !== "") query.set(key, String(value));
+  });
   return getResponseData(
     await fetch(
-      `${API_URL}/dispensations?documento=${encodeURIComponent(document)}&page=${page}`,
+      `${API_URL}/dispensations?${query.toString()}`,
       {
         headers: getAuthHeaders(),
         cache: "no-store",

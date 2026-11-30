@@ -16,6 +16,7 @@ import {
 import type {
   DispensationDetail,
   DispensationHistoryRow,
+  DispensationHistoryFilters,
   DispensationReportFilters,
   DispensationReportRow,
   DispensationReportSite,
@@ -105,6 +106,9 @@ export default function DispensationDocuments({ confirmedId, readOnly = false }:
   const [error, setError] = useState("");
 
   const [documento, setDocumento] = useState("");
+  const [historyFilters, setHistoryFilters] = useState<DispensationHistoryFilters>({ page: 1, limit: 10 });
+  const [historyTotal, setHistoryTotal] = useState(0);
+  const [historyPages, setHistoryPages] = useState(1);
   const [modo, setModo] = useState<"DIGITAL" | "MANUAL">("DIGITAL");
   const [tipoReceptor, setTipoReceptor] = useState("PACIENTE");
   const [nombre, setNombre] = useState("");
@@ -126,12 +130,15 @@ export default function DispensationDocuments({ confirmedId, readOnly = false }:
 
   // CONSULTAR HISTORIAL
 
-  async function loadHistory(filter = documento) {
+  async function loadHistory(next: DispensationHistoryFilters = historyFilters) {
     setLoading(true);
     setError("");
 
     try {
-      setRows(await getDispensationHistory(filter));
+      const result = await getDispensationHistory({ ...next, documento, page: next.page ?? 1, limit: next.limit ?? 10 });
+      setRows(result.items);
+      setHistoryTotal(result.total);
+      setHistoryPages(result.totalPages);
     } catch (reason) {
       setError(
         reason instanceof Error
@@ -203,10 +210,12 @@ export default function DispensationDocuments({ confirmedId, readOnly = false }:
   useEffect(() => {
     let cancelled = false;
 
-    getDispensationHistory("")
+    getDispensationHistory({ page: 1, limit: 10 })
       .then((result) => {
         if (!cancelled) {
-          setRows(result);
+          setRows(result.items);
+          setHistoryTotal(result.total);
+          setHistoryPages(result.totalPages);
         }
       })
       .catch((reason) => {
@@ -497,15 +506,15 @@ export default function DispensationDocuments({ confirmedId, readOnly = false }:
       {/* BÚSQUEDA */}
 
       <form
-        className="dispensation-documents__search"
+        className="dispensation-documents__search s007-filters"
         onSubmit={(event) => {
           event.preventDefault();
-          void loadHistory();
+          const next = { ...historyFilters, page: 1 };
+          setHistoryFilters(next);
+          void loadHistory(next);
         }}
       >
-        <label htmlFor="support-patient-document">Documento del paciente</label>
-
-        <div className="dispensation-documents__search-row">
+        <label htmlFor="support-patient-document">Documento del paciente
           <input
             id="support-patient-document"
             value={documento}
@@ -513,11 +522,19 @@ export default function DispensationDocuments({ confirmedId, readOnly = false }:
             placeholder="Ej.: 123456789"
             autoComplete="off"
           />
-
-          <button className="inventory-receipt-submit" disabled={loading}>
-            {loading ? "Consultando..." : "Buscar soportes"}
-          </button>
-        </div>
+        </label>
+        <label>Nombre del paciente<input value={historyFilters.nombre ?? ""} onChange={(event) => setHistoryFilters((value) => ({ ...value, nombre: event.target.value }))} placeholder="Nombre o apellido" /></label>
+        <label>Número de ingreso<input value={historyFilters.ingreso ?? ""} onChange={(event) => setHistoryFilters((value) => ({ ...value, ingreso: event.target.value }))} /></label>
+        <label>Número de dispensación<input value={historyFilters.dispensacion ?? ""} onChange={(event) => setHistoryFilters((value) => ({ ...value, dispensacion: event.target.value }))} /></label>
+        <label>Medicamento<input value={historyFilters.medicamento ?? ""} onChange={(event) => setHistoryFilters((value) => ({ ...value, medicamento: event.target.value }))} /></label>
+        <label>Estado de entrega<select value={historyFilters.estado ?? ""} onChange={(event) => setHistoryFilters((value) => ({ ...value, estado: event.target.value }))}><option value="">Todos</option><option value="CONFIRMADA">Confirmada</option><option value="PENDIENTE">Pendiente</option><option value="ANULADA">Anulada</option></select></label>
+        <label>Estado documental<select value={historyFilters.estadoDocumental ?? ""} onChange={(event) => setHistoryFilters((value) => ({ ...value, estadoDocumental: event.target.value }))}><option value="">Todos</option><option value="REGISTRADO">Soporte registrado</option><option value="PENDIENTE">Soporte pendiente</option><option value="LEGADO_POR_VERIFICAR">Histórico por verificar</option></select></label>
+        <label>Bodega (ID)<input inputMode="numeric" value={historyFilters.bodegaId ?? ""} onChange={(event) => setHistoryFilters((value) => ({ ...value, bodegaId: event.target.value }))} /></label>
+        <label>Desde<input type="date" value={historyFilters.desde ?? ""} onChange={(event) => setHistoryFilters((value) => ({ ...value, desde: event.target.value }))} /></label>
+        <label>Hasta<input type="date" value={historyFilters.hasta ?? ""} onChange={(event) => setHistoryFilters((value) => ({ ...value, hasta: event.target.value }))} /></label>
+        <label>Registros<select value={historyFilters.limit ?? 10} onChange={(event) => setHistoryFilters((value) => ({ ...value, limit: Number(event.target.value), page: 1 }))}><option value={10}>10</option><option value={25}>25</option><option value={50}>50</option></select></label>
+        <button className="inventory-receipt-submit" disabled={loading}>{loading ? "Consultando..." : "Buscar"}</button>
+        <button type="button" className="inventory-back-button" onClick={() => { const next = { page: 1, limit: 10 }; setDocumento(""); setHistoryFilters(next); void loadHistory(next); }}>Limpiar</button>
       </form>
 
       {error && (
@@ -535,7 +552,7 @@ export default function DispensationDocuments({ confirmedId, readOnly = false }:
           <span>
             {loading
               ? "Actualizando…"
-              : `${rows.length} registro(s) consultado(s)`}
+              : `${historyTotal} registro(s) encontrado(s)`}
           </span>
         </div>
 
@@ -634,6 +651,7 @@ export default function DispensationDocuments({ confirmedId, readOnly = false }:
             </tbody>
           </table>
         </div>
+        {historyTotal > 0 && <div className="s007-pagination"><button type="button" disabled={loading || (historyFilters.page ?? 1) <= 1} onClick={() => { const next = { ...historyFilters, page: (historyFilters.page ?? 1) - 1 }; setHistoryFilters(next); void loadHistory(next); }}>Anterior</button><span>Página {historyFilters.page ?? 1} de {historyPages}</span><button type="button" disabled={loading || (historyFilters.page ?? 1) >= historyPages} onClick={() => { const next = { ...historyFilters, page: (historyFilters.page ?? 1) + 1 }; setHistoryFilters(next); void loadHistory(next); }}>Siguiente</button></div>}
       </div>
 
       {showLegacyReports && <>

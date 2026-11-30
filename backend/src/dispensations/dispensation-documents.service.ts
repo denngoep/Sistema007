@@ -92,52 +92,167 @@ export class DispensationDocumentsService {
     );
   }
 
-  async history(document: string, page: number) {
+  async history(query: Record<string, string | undefined>) {
+    const page = Number(query.page ?? '1');
+    const limit = Number(query.limit ?? '10');
     if (
       !Number.isSafeInteger(page) ||
       page < 1 ||
       page > 10000 ||
-      document.length > 191
+      ![10, 25, 50].includes(limit)
+    ) {
+      throw new BadRequestException('Parámetros de paginación no válidos');
+    }
+    const and: Prisma.DispensacionWhereInput[] = [];
+    const document = query.documento?.trim();
+    const patient = query.paciente?.trim();
+    const name = query.nombre?.trim();
+    const ingreso = query.ingreso?.trim();
+    const dispensation = query.dispensacion?.trim();
+    const medication = query.medicamento?.trim();
+    if (
+      [document, patient, name, ingreso, dispensation, medication].some(
+        (value) => value && value.length > 191,
+      )
     ) {
       throw new BadRequestException('Filtro no válido');
     }
-
-    const rows = await this.prisma.dispensacion.findMany({
-      where: document ? { paciente: { numeroDocumento: document.trim() } } : {},
-      orderBy: [{ fechaDispensacion: 'desc' }, { id: 'desc' }],
-      skip: (page - 1) * 20,
-      take: 20,
-      select: {
-        id: true,
-        numeroDispensacion: true,
-        fechaDispensacion: true,
-        estado: true,
-        tipoFirma: true,
-        fechaFirma: true,
-        firmaPaciente: true,
-        soporteFirmado: true,
+    if (document || patient)
+      and.push({
+        paciente: { numeroDocumento: { contains: document || patient } },
+      });
+    if (name)
+      and.push({
         paciente: {
-          select: {
-            nombres: true,
-            apellidos: true,
-            numeroDocumento: true,
+          OR: [
+            { nombres: { contains: name } },
+            { apellidos: { contains: name } },
+          ],
+        },
+      });
+    if (dispensation)
+      and.push({ numeroDispensacion: { contains: dispensation } });
+    if (medication)
+      and.push({
+        detalles: {
+          some: {
+            detalleFormulacion: { medicamento: { contains: medication } },
           },
         },
-        soportes: {
-          select: { id: true },
-          take: 1,
-        },
+      });
+    if (ingreso)
+      and.push({
         detalles: {
-          select: {
-            cantidadEntregada: true,
+          some: {
             detalleFormulacion: {
-              select: {
-                medicamento: true,
-                formulacion: {
-                  select: {
-                    atencionClinica: {
-                      select: {
-                        numeroIngreso: true,
+              formulacion: {
+                atencionClinica: { numeroIngreso: { contains: ingreso } },
+              },
+            },
+          },
+        },
+      });
+    if (query.estado) {
+      if (
+        !Object.values(EstadoDispensacion).includes(
+          query.estado as EstadoDispensacion,
+        )
+      )
+        throw new BadRequestException('Estado de entrega no válido');
+      and.push({ estado: query.estado as EstadoDispensacion });
+    }
+    if (query.bodegaId) {
+      const bodegaId = Number(query.bodegaId);
+      if (!Number.isSafeInteger(bodegaId) || bodegaId < 1)
+        throw new BadRequestException('Bodega no válida');
+      and.push({ bodegaId });
+    }
+    if (query.desde || query.hasta) {
+      const fecha: Prisma.DateTimeFilter = {};
+      const desde = query.desde
+        ? new Date(`${query.desde}T00:00:00.000-05:00`)
+        : undefined;
+      const hasta = query.hasta
+        ? new Date(`${query.hasta}T23:59:59.999-05:00`)
+        : undefined;
+      if (
+        (desde && Number.isNaN(desde.getTime())) ||
+        (hasta && Number.isNaN(hasta.getTime())) ||
+        (desde && hasta && desde > hasta)
+      )
+        throw new BadRequestException('Rango de fechas no válido');
+      if (desde) fecha.gte = desde;
+      if (hasta) fecha.lte = hasta;
+      and.push({ fechaDispensacion: fecha });
+    }
+    if (query.estadoDocumental === 'REGISTRADO')
+      and.push({ soportes: { some: {} } });
+    if (query.estadoDocumental === 'PENDIENTE')
+      and.push({
+        soportes: { none: {} },
+        tipoFirma: null,
+        firmaPaciente: null,
+        soporteFirmado: null,
+        fechaFirma: null,
+      });
+    if (query.estadoDocumental === 'LEGADO_POR_VERIFICAR')
+      and.push({
+        soportes: { none: {} },
+        OR: [
+          { tipoFirma: { not: null } },
+          { firmaPaciente: { not: null } },
+          { soporteFirmado: { not: null } },
+          { fechaFirma: { not: null } },
+        ],
+      });
+    if (
+      query.estadoDocumental &&
+      !['REGISTRADO', 'PENDIENTE', 'LEGADO_POR_VERIFICAR'].includes(
+        query.estadoDocumental,
+      )
+    )
+      throw new BadRequestException('Estado documental no válido');
+    const where: Prisma.DispensacionWhereInput = and.length ? { AND: and } : {};
+
+    const [total, rows] = await this.prisma.$transaction([
+      this.prisma.dispensacion.count({ where }),
+      this.prisma.dispensacion.findMany({
+        where,
+        orderBy: [{ fechaDispensacion: 'desc' }, { id: 'desc' }],
+        skip: (page - 1) * limit,
+        take: limit,
+        select: {
+          id: true,
+          numeroDispensacion: true,
+          fechaDispensacion: true,
+          estado: true,
+          tipoFirma: true,
+          fechaFirma: true,
+          firmaPaciente: true,
+          soporteFirmado: true,
+          paciente: {
+            select: {
+              nombres: true,
+              apellidos: true,
+              numeroDocumento: true,
+            },
+          },
+          soportes: {
+            select: { id: true },
+            take: 1,
+          },
+          detalles: {
+            select: {
+              cantidadEntregada: true,
+              detalleFormulacion: {
+                select: {
+                  medicamento: true,
+                  formulacion: {
+                    select: {
+                      atencionClinica: {
+                        select: {
+                          numeroIngreso: true,
+                        },
                       },
                     },
                   },
@@ -146,21 +261,30 @@ export class DispensationDocumentsService {
             },
           },
         },
-      },
-    });
+      }),
+    ]);
 
-    return rows.map(({ firmaPaciente, soporteFirmado, soportes, ...d }) => ({
-      ...d,
-      estadoDocumental: soportes.length
-        ? 'REGISTRADO'
-        : this.legacy({
-              ...d,
-              firmaPaciente,
-              soporteFirmado,
-            })
-          ? 'LEGADO_POR_VERIFICAR'
-          : 'PENDIENTE',
-    }));
+    const items = rows.map(
+      ({ firmaPaciente, soporteFirmado, soportes, ...d }) => ({
+        ...d,
+        estadoDocumental: soportes.length
+          ? 'REGISTRADO'
+          : this.legacy({
+                ...d,
+                firmaPaciente,
+                soporteFirmado,
+              })
+            ? 'LEGADO_POR_VERIFICAR'
+            : 'PENDIENTE',
+      }),
+    );
+    return {
+      items,
+      total,
+      page,
+      limit,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+    };
   }
 
   private reportFilters(query: Record<string, string | undefined>) {

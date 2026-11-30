@@ -1,7 +1,16 @@
 import DispensationDocuments from "../components/DispensationDocuments";
 import { useEffect, useRef, useState } from "react";
-import type { FormEvent, CSSProperties } from "react";
+import type { FormEvent, CSSProperties, ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
+import {
+  ArrowLeft,
+  Pill,
+  History,
+  FileText,
+  X,
+  CheckCircle2,
+  Search,
+} from "lucide-react";
 
 import {
   getPatientMedications,
@@ -17,15 +26,18 @@ import type {
   DispensationMedication,
   DispensationFormulation,
   ValidateDispensationResponse,
+  ValidateDispensationRequest,
   CreateDispensationResponse,
   DispensationReceiptResponse,
 } from "../services/dispensations.service";
 
 import { getInventoryWarehouses } from "../services/inventory.service";
-
 import type { InventoryWarehouseOption } from "../services/inventory.service";
 
 import "../styles/Inventory.css";
+import "../styles/DispensationDocuments.css";
+
+type DispensationSection = "operation" | "history";
 
 type SelectedMedication = {
   formulacion: DispensationFormulation;
@@ -44,53 +56,123 @@ type ConfirmedDispensation = {
 };
 
 const cardStyle: CSSProperties = {
-  background: "#ffffff",
-  border: "1px solid #dce5ed",
-  borderRadius: 12,
-  padding: 20,
-  marginTop: 18,
+  background: "var(--s007-surface)",
+  color: "var(--s007-text)",
+  border: "1px solid var(--s007-border)",
+  borderRadius: 8,
+  padding: 16,
+  marginTop: 14,
+  fontSize: 12,
+  lineHeight: 1.6,
+  minWidth: 0,
 };
 
 const fieldStyle: CSSProperties = {
   width: "100%",
-  padding: 12,
-  border: "1px solid #dce5ed",
+  minWidth: 0,
+  height: 36,
+  padding: "8px 10px",
+  border: "1px solid var(--s007-border)",
   borderRadius: 8,
+  background: "var(--s007-control)",
+  color: "var(--s007-text)",
+  fontFamily: "inherit",
+  fontSize: 12,
   boxSizing: "border-box",
+  margin: 0,
 };
 
 const labelStyle: CSSProperties = {
   display: "block",
-  fontWeight: 600,
-  marginBottom: 8,
-  color: "#062b55",
+  fontSize: 12,
+  fontWeight: 500,
+  marginBottom: 6,
+  color: "var(--s007-muted)",
 };
 
 const tableCellStyle: CSSProperties = {
-  padding: "12px",
-  borderBottom: "1px solid #e4eaf0",
+  padding: "9px 10px",
+  borderBottom: "1px solid var(--s007-border)",
+  color: "var(--s007-text)",
+  fontSize: 12,
   textAlign: "left",
-  verticalAlign: "top",
+  verticalAlign: "middle",
+  lineHeight: 1.5,
+  whiteSpace: "normal",
+  overflowWrap: "normal",
+};
+
+const numberCellStyle: CSSProperties = {
+  ...tableCellStyle,
+  textAlign: "center",
+  fontVariantNumeric: "tabular-nums",
+  whiteSpace: "nowrap",
 };
 
 const primaryButtonStyle: CSSProperties = {
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  gap: 6,
+  minHeight: 36,
+  width: "fit-content",
   background: "#062b55",
   color: "#ffffff",
-  border: "none",
+  border: "1px solid #062b55",
   borderRadius: 8,
-  padding: "12px 20px",
-  fontWeight: 600,
+  padding: "8px 12px",
+  fontFamily: "inherit",
+  fontSize: 12,
+  fontWeight: 500,
   cursor: "pointer",
+  whiteSpace: "nowrap",
 };
 
 const secondaryButtonStyle: CSSProperties = {
-  background: "#00aebc",
-  color: "#ffffff",
-  border: "none",
+  ...primaryButtonStyle,
+  background: "#087985",
+  borderColor: "#087985",
+};
+
+const neutralButtonStyle: CSSProperties = {
+  ...primaryButtonStyle,
+  background: "var(--s007-control)",
+  borderColor: "var(--s007-border)",
+  color: "var(--s007-heading)",
+};
+
+const noticeStyle: CSSProperties = {
+  marginTop: 12,
+  padding: 12,
+  background: "var(--s007-control)",
+  color: "var(--s007-text)",
+  border: "1px solid var(--s007-border)",
+  borderLeft: "3px solid #d5a13a",
   borderRadius: 8,
-  padding: "12px 20px",
+  fontSize: 12,
+  lineHeight: 1.6,
+};
+
+const headingStyle: CSSProperties = {
+  margin: "0 0 10px",
+  color: "var(--s007-heading)",
+  fontSize: 16,
   fontWeight: 600,
-  cursor: "pointer",
+};
+
+const actionsStyle: CSSProperties = {
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "flex-end",
+  flexWrap: "wrap",
+  gap: 8,
+  marginTop: 14,
+};
+
+const gridStyle: CSSProperties = {
+  display: "grid",
+  gridTemplateColumns: "repeat(auto-fit, minmax(min(180px, 100%), 1fr))",
+  gap: 12,
 };
 
 function formatDate(value?: string | null): string {
@@ -108,15 +190,255 @@ function formatDate(value?: string | null): string {
   });
 }
 
+function getWarehouseLabel(bodega: InventoryWarehouseOption) {
+  const codigo =
+    "codigo" in bodega && typeof bodega.codigo === "string"
+      ? bodega.codigo
+      : "";
+
+  return [codigo, bodega.nombre, bodega.sede.nombre]
+    .filter(Boolean)
+    .join(" — ");
+}
+
+function DataField({
+  label,
+  children,
+}: {
+  label: string;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      style={{
+        minWidth: 0,
+        overflowWrap: "anywhere",
+      }}
+    >
+      <span style={labelStyle}>{label}</span>
+
+      <strong
+        style={{
+          color: "var(--s007-heading)",
+          fontSize: 12,
+          fontWeight: 500,
+        }}
+      >
+        {children}
+      </strong>
+    </div>
+  );
+}
+
+function QuantityCard({
+  label,
+  value,
+  pending = false,
+}: {
+  label: string;
+  value: number;
+  pending?: boolean;
+}) {
+  return (
+    <div
+      style={{
+        padding: 12,
+        minWidth: 0,
+        border: "1px solid var(--s007-border)",
+        borderRadius: 8,
+        background: "var(--s007-control)",
+      }}
+    >
+      <span style={labelStyle}>{label}</span>
+
+      <strong
+        style={{
+          fontSize: 20,
+          fontWeight: 600,
+          color: pending && value > 0 ? "#d5a13a" : "var(--s007-heading)",
+        }}
+      >
+        {value}
+      </strong>
+    </div>
+  );
+}
+
+function DispensationModal({
+  title,
+  subtitle,
+  busy,
+  onClose,
+  children,
+}: {
+  title: string;
+  subtitle: string;
+  busy: boolean;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+
+    if (!dialog) return;
+
+    const previousFocus = document.activeElement;
+    const previousOverflow = document.body.style.overflow;
+
+    if (!dialog.open) {
+      dialog.showModal();
+    }
+
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      if (dialog.open) {
+        dialog.close();
+      }
+
+      document.body.style.overflow = previousOverflow;
+
+      if (previousFocus instanceof HTMLElement && previousFocus.isConnected) {
+        previousFocus.focus();
+      }
+    };
+  }, []);
+
+  return (
+    <dialog
+      ref={dialogRef}
+      aria-labelledby="dispensation-modal-title"
+      onCancel={(event) => {
+        event.preventDefault();
+
+        if (!busy) {
+          onClose();
+        }
+      }}
+      onClick={(event) => {
+        if (event.target !== event.currentTarget || busy) {
+          return;
+        }
+
+        const bounds = event.currentTarget.getBoundingClientRect();
+
+        if (
+          event.clientX < bounds.left ||
+          event.clientX > bounds.right ||
+          event.clientY < bounds.top ||
+          event.clientY > bounds.bottom
+        ) {
+          onClose();
+        }
+      }}
+      style={{
+        position: "fixed",
+        inset: 0,
+        margin: "auto",
+        width: "min(900px, calc(100vw - 32px))",
+        maxWidth: "none",
+        maxHeight: "90dvh",
+        padding: 0,
+        border: "1px solid var(--s007-border)",
+        borderRadius: 10,
+        background: "var(--s007-surface)",
+        color: "var(--s007-text)",
+        boxShadow: "0 20px 60px rgba(0, 0, 0, 0.35)",
+        overflow: "auto",
+        boxSizing: "border-box",
+        fontFamily: "inherit",
+        fontSize: 12,
+        lineHeight: 1.6,
+      }}
+    >
+      <header
+        style={{
+          position: "sticky",
+          top: 0,
+          zIndex: 5,
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 12,
+          padding: "14px 18px",
+          borderBottom: "1px solid var(--s007-border)",
+          background: "var(--s007-surface)",
+        }}
+      >
+        <div style={{ minWidth: 0 }}>
+          <span
+            style={{
+              color: "var(--s007-muted)",
+              fontSize: 11,
+            }}
+          >
+            SISTEMA 007 / DISPENSACIÓN
+          </span>
+
+          <h2
+            id="dispensation-modal-title"
+            style={{
+              ...headingStyle,
+              margin: "4px 0",
+              fontSize: 17,
+            }}
+          >
+            {title}
+          </h2>
+
+          <span
+            style={{
+              color: "var(--s007-muted)",
+              fontSize: 12,
+            }}
+          >
+            {subtitle}
+          </span>
+        </div>
+
+        <button
+          type="button"
+          aria-label="Cerrar ventana"
+          title="Cerrar ventana"
+          disabled={busy}
+          onClick={onClose}
+          style={{
+            ...neutralButtonStyle,
+            width: 36,
+            height: 36,
+            padding: 0,
+            flexShrink: 0,
+          }}
+        >
+          <X size={18} />
+        </button>
+      </header>
+
+      <div style={{ padding: 18 }}>{children}</div>
+    </dialog>
+  );
+}
+
 function Dispensations() {
   const navigate = useNavigate();
+
   const isAdministrator = (() => {
     try {
-      return JSON.parse(localStorage.getItem("user") || "{}").rol === "ADMINISTRADOR";
+      return (
+        JSON.parse(localStorage.getItem("user") || "{}").rol === "ADMINISTRADOR"
+      );
     } catch {
       return false;
     }
   })();
+
+  const [section, setSection] = useState<DispensationSection>(
+    isAdministrator ? "history" : "operation",
+  );
+
+  const activeSection = isAdministrator ? "history" : section;
 
   const [numeroDocumento, setNumeroDocumento] = useState("");
   const [loading, setLoading] = useState(false);
@@ -129,9 +451,11 @@ function Dispensations() {
   const [bodegas, setBodegas] = useState<InventoryWarehouseOption[]>([]);
 
   const [errorBodegas, setErrorBodegas] = useState("");
-  const [cargandoBodegas, setCargandoBodegas] = useState(true);
+  const [cargandoBodegas, setCargandoBodegas] = useState(!isAdministrator);
 
   const [seleccion, setSeleccion] = useState<SelectedMedication | null>(null);
+
+  const [modalAbierto, setModalAbierto] = useState(false);
 
   const [bodegaId, setBodegaId] = useState("");
   const [cantidad, setCantidad] = useState("");
@@ -141,6 +465,9 @@ function Dispensations() {
 
   const [validacion, setValidacion] =
     useState<ValidateDispensationResponse | null>(null);
+
+  const [datosValidados, setDatosValidados] =
+    useState<ValidateDispensationRequest | null>(null);
 
   const [confirmando, setConfirmando] = useState(false);
   const [errorRegistro, setErrorRegistro] = useState("");
@@ -157,22 +484,18 @@ function Dispensations() {
   >(null);
 
   const [recuperandoEntrega, setRecuperandoEntrega] = useState(
-    () => pendingDispensation() !== null,
+    () => !isAdministrator && pendingDispensation() !== null,
   );
 
-  // Evita solicitudes simultáneas de registro.
+  const [recoveryMessage, setRecoveryMessage] = useState("");
+
   const registroEnProceso = useRef(false);
 
-  // Conserva los datos exactos que fueron validados.
-  const [datosValidados, setDatosValidados] = useState<{
-    numeroDocumento: string;
-    formulacionId: number;
-    detalleFormulacionId: number;
-    cantidad: number;
-    bodegaId: number;
-  } | null>(null);
+  const ocupado = loading || validando || confirmando || generandoComprobante;
 
   useEffect(() => {
+    if (isAdministrator) return;
+
     let activo = true;
 
     async function cargarBodegas() {
@@ -202,7 +525,7 @@ function Dispensations() {
     return () => {
       activo = false;
     };
-  }, []);
+  }, [isAdministrator]);
 
   function limpiarValidacion() {
     setValidacion(null);
@@ -213,6 +536,7 @@ function Dispensations() {
 
   function limpiarSeleccion() {
     setSeleccion(null);
+    setModalAbierto(false);
     setBodegaId("");
     setCantidad("");
     limpiarValidacion();
@@ -225,22 +549,63 @@ function Dispensations() {
     setErrorRegistro("");
   }
 
+  function cerrarModal() {
+    if (ocupado) return;
+
+    setModalAbierto(false);
+
+    if (recuperandoEntrega) return;
+
+    limpiarSeleccion();
+  }
+
+  function cambiarSeccion(next: DispensationSection) {
+    if (ocupado) return;
+
+    if (isAdministrator && next === "operation") return;
+
+    if (!recuperandoEntrega) {
+      limpiarSeleccion();
+    }
+
+    setModalAbierto(false);
+    setSection(next);
+  }
+
+  function nuevaConsulta() {
+    if (ocupado || recuperandoEntrega) return;
+
+    setNumeroDocumento("");
+    setResultado(null);
+    setError("");
+    setRecoveryMessage("");
+
+    limpiarSeleccion();
+    limpiarRegistro();
+  }
+
   async function buscarPaciente(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
+    if (isAdministrator || recuperandoEntrega || ocupado) {
+      return;
+    }
+
     const documento = numeroDocumento.trim();
 
-    if (!documento || loading || confirmando) return;
+    if (!documento) return;
 
     setLoading(true);
     setError("");
     setResultado(null);
+    setRecoveryMessage("");
 
     limpiarSeleccion();
     limpiarRegistro();
 
     try {
       const data = await getPatientMedications(documento);
+
       setResultado(data);
     } catch (err) {
       setError(
@@ -257,11 +622,18 @@ function Dispensations() {
     formulacion: DispensationFormulation,
     medicamento: DispensationMedication,
   ) {
-    if (isAdministrator) {
-      setErrorValidacion("La validación de una entrega requiere un profesional farmacéutico autorizado.");
+    if (
+      isAdministrator ||
+      ocupado ||
+      recuperandoEntrega ||
+      !resultado ||
+      medicamento.cantidadPendiente <= 0
+    ) {
       return;
     }
-    if (confirmando) return;
+
+    limpiarValidacion();
+    limpiarRegistro();
 
     setSeleccion({
       formulacion,
@@ -270,29 +642,30 @@ function Dispensations() {
 
     setCantidad(String(medicamento.cantidadPendiente));
     setBodegaId("");
-
-    limpiarValidacion();
-    limpiarRegistro();
+    setModalAbierto(true);
   }
 
   async function validarMedicamento(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (
+      isAdministrator ||
+      recuperandoEntrega ||
       !resultado ||
       !seleccion ||
-      validando ||
-      confirmando ||
+      ocupado ||
       dispensacionConfirmada
     ) {
       return;
     }
 
+    limpiarValidacion();
+
     const cantidadNumerica = Number(cantidad);
     const bodegaNumerica = Number(bodegaId);
 
     if (
-      !Number.isInteger(cantidadNumerica) ||
+      !Number.isSafeInteger(cantidadNumerica) ||
       cantidadNumerica < 1 ||
       cantidadNumerica > seleccion.medicamento.cantidadPendiente
     ) {
@@ -300,20 +673,20 @@ function Dispensations() {
         "La cantidad debe ser un número entero entre 1 y la cantidad pendiente.",
       );
 
-      setValidacion(null);
-      setDatosValidados(null);
       return;
     }
 
-    if (!Number.isInteger(bodegaNumerica) || bodegaNumerica < 1) {
+    if (
+      !Number.isSafeInteger(bodegaNumerica) ||
+      bodegaNumerica < 1 ||
+      !bodegas.some((bodega) => bodega.id === bodegaNumerica)
+    ) {
       setErrorValidacion("Debes seleccionar una bodega válida.");
 
-      setValidacion(null);
-      setDatosValidados(null);
       return;
     }
 
-    const solicitud = {
+    const solicitud: ValidateDispensationRequest = {
       numeroDocumento: resultado.paciente.numeroDocumento,
       formulacionId: seleccion.formulacion.formulacionId,
       detalleFormulacionId: seleccion.medicamento.detalleFormulacionId,
@@ -322,17 +695,28 @@ function Dispensations() {
     };
 
     setValidando(true);
-    setErrorValidacion("");
-    setErrorRegistro("");
-    setValidacion(null);
-    setDatosValidados(null);
 
     try {
       const data = await validateDispensation(solicitud);
 
       if (!data.valida) {
         setErrorValidacion(data.mensaje || "La dispensación no fue validada.");
+
         return;
+      }
+
+      if (
+        data.paciente.id !== resultado.paciente.id ||
+        data.paciente.numeroDocumento !== solicitud.numeroDocumento ||
+        data.formulacion.id !== solicitud.formulacionId ||
+        data.medicamento.detalleFormulacionId !==
+          solicitud.detalleFormulacionId ||
+        data.inventario.bodegaId !== solicitud.bodegaId ||
+        data.medicamento.cantidadAValidar !== solicitud.cantidad
+      ) {
+        throw new Error(
+          "La respuesta de validación no corresponde al medicamento seleccionado. Consulta nuevamente antes de continuar.",
+        );
       }
 
       setValidacion(data);
@@ -349,19 +733,34 @@ function Dispensations() {
   }
 
   async function confirmarDispensacion() {
-    if (isAdministrator) {
-      setErrorRegistro("La dispensación requiere un profesional farmacéutico autorizado.");
-      return;
-    }
     if (
+      isAdministrator ||
+      recuperandoEntrega ||
       !resultado ||
       !seleccion ||
       !validacion?.valida ||
       !datosValidados ||
-      confirmando ||
+      ocupado ||
       registroEnProceso.current ||
       dispensacionConfirmada
     ) {
+      return;
+    }
+
+    if (
+      datosValidados.numeroDocumento !== resultado.paciente.numeroDocumento ||
+      datosValidados.formulacionId !== seleccion.formulacion.formulacionId ||
+      datosValidados.detalleFormulacionId !==
+        seleccion.medicamento.detalleFormulacionId ||
+      datosValidados.cantidad !== Number(cantidad) ||
+      datosValidados.bodegaId !== Number(bodegaId)
+    ) {
+      limpiarValidacion();
+
+      setErrorValidacion(
+        "Los datos de la entrega cambiaron. Debes validar nuevamente.",
+      );
+
       return;
     }
 
@@ -372,6 +771,7 @@ function Dispensations() {
     if (!confirmado) return;
 
     registroEnProceso.current = true;
+
     setConfirmando(true);
     setErrorRegistro("");
 
@@ -389,7 +789,7 @@ function Dispensations() {
 
       if (!Number.isInteger(registro.id) || registro.id <= 0) {
         throw new Error(
-          "El servidor respondió sin un identificador válido de dispensación. Verifica el registro antes de intentar nuevamente.",
+          "El servidor respondió sin un identificador válido. Verifica el historial antes de intentar nuevamente.",
         );
       }
 
@@ -406,14 +806,27 @@ function Dispensations() {
 
       setValidacion(null);
       setDatosValidados(null);
-      try { setResultado(await getPatientMedications(resultado.paciente.numeroDocumento)); }
-      catch { setError('Entrega confirmada. Actualiza la consulta para obtener los saldos actuales.'); }
+      setRecuperandoEntrega(false);
+
+      try {
+        setResultado(
+          await getPatientMedications(resultado.paciente.numeroDocumento),
+        );
+      } catch {
+        setResultado(null);
+
+        setError(
+          "Entrega confirmada. Consulta nuevamente al paciente para obtener los saldos actuales.",
+        );
+      }
     } catch (err) {
       setErrorRegistro(
         err instanceof Error
           ? err.message
           : "No fue posible registrar la dispensación. Verifica el resultado antes de volver a intentar.",
       );
+
+      setRecuperandoEntrega(pendingDispensation() !== null);
     } finally {
       registroEnProceso.current = false;
       setConfirmando(false);
@@ -421,11 +834,7 @@ function Dispensations() {
   }
 
   async function generarComprobante() {
-    if (isAdministrator) {
-      setErrorComprobante("La generación del comprobante requiere un profesional farmacéutico autorizado.");
-      return;
-    }
-    if (!dispensacionConfirmada || generandoComprobante || comprobante) {
+    if (isAdministrator || !dispensacionConfirmada || ocupado || comprobante) {
       return;
     }
 
@@ -455,15 +864,33 @@ function Dispensations() {
   }
 
   async function recuperarEntregaPendiente() {
-    if (confirmando) return;
+    if (isAdministrator || ocupado || registroEnProceso.current) {
+      return;
+    }
+
+    registroEnProceso.current = true;
+
     setConfirmando(true);
     setErrorRegistro("");
+    setRecoveryMessage("");
+
     try {
       const respuesta = await recoverDispensation();
-      if (!respuesta) {
-        setRecuperandoEntrega(false);
+
+      if (
+        !respuesta?.registrada ||
+        !Number.isInteger(respuesta.dispensacion?.id) ||
+        respuesta.dispensacion.id <= 0
+      ) {
+        setRecuperandoEntrega(true);
+
+        setRecoveryMessage(
+          "No se obtuvo una entrega confirmada. Verifica el historial antes de registrar otra operación.",
+        );
+
         return;
       }
+
       setDispensacionConfirmada({
         id: respuesta.dispensacion.id,
         numeroDispensacion: respuesta.dispensacion.numeroDispensacion,
@@ -474,8 +901,16 @@ function Dispensations() {
         cantidad: 0,
         bodega: "Consulta el historial para ver el detalle",
       });
+
       setRecuperandoEntrega(false);
-      setErrorRegistro("La entrega anterior fue recuperada sin realizar un nuevo descuento.");
+      setResultado(null);
+      limpiarSeleccion();
+
+      setRecoveryMessage(
+        "La entrega anterior fue recuperada sin realizar un nuevo descuento.",
+      );
+
+      setSection("history");
     } catch (err) {
       setErrorRegistro(
         err instanceof Error
@@ -483,6 +918,7 @@ function Dispensations() {
           : "No fue posible recuperar la entrega pendiente.",
       );
     } finally {
+      registroEnProceso.current = false;
       setConfirmando(false);
     }
   }
@@ -498,8 +934,8 @@ function Dispensations() {
           <h1>Dispensación de medicamentos</h1>
 
           <p>
-            Consulta formulaciones vigentes, valida existencias, registra
-            entregas y genera comprobantes de dispensación.
+            Consulta formulaciones, registra entregas y administra los
+            comprobantes de dispensación.
           </p>
         </div>
 
@@ -507,475 +943,710 @@ function Dispensations() {
           type="button"
           className="inventory-back-button"
           onClick={() => navigate("/dashboard")}
-          disabled={confirmando}
+          disabled={ocupado}
         >
+          <ArrowLeft size={16} />
           Volver al panel
         </button>
       </header>
 
-      <DispensationDocuments confirmedId={dispensacionConfirmada?.id} readOnly={isAdministrator} />
-      {isAdministrator && (
-        <p className="inventory-message" role="status">
-          Modo de supervisión administrativa: puedes consultar entregas y soportes, pero la dispensación y sus actos documentales requieren un profesional farmacéutico autorizado.
-        </p>
-      )}
-      <section className="inventory-content">
-        {recuperandoEntrega && (
-          <div className="inventory-message" style={{ marginBottom: 16 }}>
-            Hay una entrega cuya respuesta anterior no se confirmó en este navegador.
-            <button
-              type="button"
-              className="inventory-receipt-submit"
-              style={{ marginLeft: 12 }}
-              disabled={confirmando}
-              onClick={() => void recuperarEntregaPendiente()}
-            >
-              Recuperar entrega
-            </button>
-          </div>
-        )}
-        <div className="inventory-toolbar">
-          <div>
-            <h2>Buscar paciente</h2>
-            <span>
-              Ingresa el número de documento para consultar sus formulaciones.
-            </span>
-          </div>
-        </div>
-
-        <form onSubmit={buscarPaciente}>
-          <div className="inventory-search-container">
-            <label htmlFor="numeroDocumento">Número de documento</label>
-
-            <input
-              id="numeroDocumento"
-              type="text"
-              value={numeroDocumento}
-              onChange={(event) => {
-                setNumeroDocumento(event.target.value);
-                setError("");
-                setResultado(null);
-
-                limpiarSeleccion();
-                limpiarRegistro();
-              }}
-              placeholder="Ingrese el documento del paciente"
-              autoComplete="off"
-              disabled={confirmando}
-              required
-            />
-          </div>
-
-          <div style={{ marginTop: 18 }}>
-            <button
-              type="submit"
-              className="inventory-receipt-submit"
-              disabled={!numeroDocumento.trim() || loading || confirmando}
-            >
-              {loading ? "Consultando..." : "Buscar paciente"}
-            </button>
-          </div>
-        </form>
-
-        {error && (
-          <div
-            className="inventory-message"
-            role="alert"
-            style={{ marginTop: 20 }}
+      {!isAdministrator && (
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: 8,
+            margin: "16px 0",
+          }}
+        >
+          <button
+            type="button"
+            aria-pressed={activeSection === "operation"}
+            onClick={() => cambiarSeccion("operation")}
+            disabled={ocupado}
+            style={
+              activeSection === "operation"
+                ? secondaryButtonStyle
+                : neutralButtonStyle
+            }
           >
-            {error}
+            <Pill size={16} />
+            Dispensar medicamentos
+          </button>
+
+          <button
+            type="button"
+            aria-pressed={activeSection === "history"}
+            onClick={() => cambiarSeccion("history")}
+            disabled={ocupado}
+            style={
+              activeSection === "history"
+                ? secondaryButtonStyle
+                : neutralButtonStyle
+            }
+          >
+            <History size={16} />
+            Historial y soportes
+          </button>
+        </div>
+      )}
+
+      {isAdministrator && (
+        <div
+          className="inventory-message"
+          role="status"
+          style={{ marginTop: 0 }}
+        >
+          Modo de supervisión administrativa: puedes consultar dispensaciones y
+          comprobantes. El registro de entregas requiere un profesional
+          farmacéutico autorizado.
+        </div>
+      )}
+
+      {recoveryMessage && (
+        <div className="inventory-message" role="status">
+          {recoveryMessage}
+        </div>
+      )}
+
+      {!isAdministrator && recuperandoEntrega && (
+        <div style={noticeStyle} role="status">
+          <strong>Entrega pendiente de recuperación</strong>
+
+          <p>
+            Existe una operación cuya respuesta anterior no se confirmó.
+            Recupérala antes de registrar otra entrega.
+          </p>
+
+          <button
+            type="button"
+            style={secondaryButtonStyle}
+            disabled={ocupado}
+            onClick={() => void recuperarEntregaPendiente()}
+          >
+            {confirmando ? "Recuperando entrega..." : "Recuperar entrega"}
+          </button>
+
+          {errorRegistro && <p role="alert">{errorRegistro}</p>}
+        </div>
+      )}
+
+      {activeSection === "history" && (
+        <DispensationDocuments
+          confirmedId={dispensacionConfirmada?.id}
+          readOnly={isAdministrator}
+        />
+      )}
+
+      {!isAdministrator && activeSection === "operation" && (
+        <section className="inventory-content">
+          <div className="inventory-toolbar">
+            <div>
+              <h2>Dispensar medicamentos</h2>
+
+              <span>
+                Consulta al paciente y registra la entrega de sus medicamentos
+                formulados.
+              </span>
+            </div>
           </div>
-        )}
 
-        {resultado && (
-          <>
-            <section style={cardStyle}>
-              <h2>Información del paciente</h2>
-
+          <form onSubmit={buscarPaciente}>
+            <div
+              style={{
+                display: "flex",
+                alignItems: "flex-end",
+                flexWrap: "wrap",
+                gap: 10,
+                padding: 12,
+                border: "1px solid var(--s007-border)",
+                borderRadius: 8,
+                background: "var(--s007-surface)",
+                marginTop: 12,
+              }}
+            >
               <div
                 style={{
-                  display: "grid",
-                  gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))",
-                  gap: 16,
-                  marginTop: 16,
+                  flex: "1 1 250px",
+                  maxWidth: 420,
+                  minWidth: 0,
                 }}
               >
-                <div>
-                  <strong>Nombre completo</strong>
-                  <p>
-                    {resultado.paciente.nombres} {resultado.paciente.apellidos}
-                  </p>
-                </div>
+                <label htmlFor="numeroDocumento" style={labelStyle}>
+                  Número de documento
+                </label>
 
-                <div>
-                  <strong>Documento</strong>
-                  <p>
-                    {resultado.paciente.tipoDocumento}{" "}
-                    {resultado.paciente.numeroDocumento}
-                  </p>
-                </div>
+                <input
+                  id="numeroDocumento"
+                  type="text"
+                  value={numeroDocumento}
+                  onChange={(event) => {
+                    setNumeroDocumento(event.target.value);
+                    setError("");
+                    setResultado(null);
+                    setRecoveryMessage("");
 
-                <div>
-                  <strong>Formulaciones vigentes</strong>
-                  <p>{resultado.totalFormulacionesVigentes}</p>
-                </div>
-
-                <div>
-                  <strong>Medicamentos formulados</strong>
-                  <p>{resultado.totalMedicamentos}</p>
-                </div>
+                    limpiarSeleccion();
+                    limpiarRegistro();
+                  }}
+                  placeholder="Documento del paciente"
+                  autoComplete="off"
+                  disabled={ocupado || recuperandoEntrega}
+                  style={fieldStyle}
+                  required
+                />
               </div>
 
-              {resultado.informacionClinica.alergias && (
-                <div
-                  role="status"
-                  style={{
-                    marginTop: 16,
-                    padding: 14,
-                    background: "#fff5e6",
-                    border: "1px solid #eacb91",
-                    borderRadius: 8,
-                  }}
-                >
-                  <strong>Alergias registradas:</strong>{" "}
-                  {resultado.informacionClinica.alergias}
+              <button
+                type="submit"
+                style={secondaryButtonStyle}
+                disabled={
+                  !numeroDocumento.trim() || ocupado || recuperandoEntrega
+                }
+              >
+                <Search size={15} />
+
+                {loading ? "Consultando..." : "Buscar paciente"}
+              </button>
+
+              <button
+                type="button"
+                style={neutralButtonStyle}
+                onClick={nuevaConsulta}
+                disabled={ocupado || recuperandoEntrega}
+              >
+                Limpiar consulta
+              </button>
+            </div>
+          </form>
+
+          {error && (
+            <div className="inventory-message" role="alert">
+              {error}
+            </div>
+          )}
+
+          {!resultado && !loading && !error && (
+            <div
+              style={{
+                ...cardStyle,
+                borderStyle: "dashed",
+                padding: 28,
+                textAlign: "center",
+                color: "var(--s007-muted)",
+              }}
+            >
+              <Search size={25} />
+
+              <h3
+                style={{
+                  ...headingStyle,
+                  fontSize: 14,
+                  marginTop: 8,
+                }}
+              >
+                Consulta de formulaciones
+              </h3>
+
+              <p>
+                Ingresa el documento del paciente para consultar sus
+                formulaciones médicas vigentes.
+              </p>
+            </div>
+          )}
+
+          {resultado && (
+            <>
+              <section style={cardStyle}>
+                <h2 style={headingStyle}>Información del paciente</h2>
+
+                <div style={gridStyle}>
+                  <DataField label="Nombre completo">
+                    {resultado.paciente.nombres} {resultado.paciente.apellidos}
+                  </DataField>
+
+                  <DataField label="Documento">
+                    {resultado.paciente.tipoDocumento}{" "}
+                    {resultado.paciente.numeroDocumento}
+                  </DataField>
+
+                  <DataField label="Formulaciones vigentes">
+                    {resultado.totalFormulacionesVigentes}
+                  </DataField>
+
+                  <DataField label="Medicamentos formulados">
+                    {resultado.totalMedicamentos}
+                  </DataField>
                 </div>
-              )}
-            </section>
 
-            <section style={{ marginTop: 28 }}>
-              <h2>Formulaciones médicas vigentes</h2>
+                {resultado.informacionClinica.alergias && (
+                  <div style={noticeStyle} role="status">
+                    <strong>Alergias registradas:</strong>{" "}
+                    {resultado.informacionClinica.alergias}
+                  </div>
+                )}
+              </section>
 
-              {resultado.formulacionesVigentes.length === 0 ? (
-                <div className="inventory-message" style={{ marginTop: 16 }}>
-                  El paciente no tiene formulaciones vigentes para dispensación.
-                </div>
-              ) : (
-                resultado.formulacionesVigentes.map((formulacion) => (
-                  <article key={formulacion.formulacionId} style={cardStyle}>
-                    <div
-                      style={{
-                        display: "flex",
-                        justifyContent: "space-between",
-                        gap: 16,
-                        flexWrap: "wrap",
-                      }}
-                    >
-                      <div>
-                        <h3>Formulación #{formulacion.formulacionId}</h3>
+              <section style={{ marginTop: 20 }}>
+                <h2 style={headingStyle}>Formulaciones médicas vigentes</h2>
 
-                        <p>
-                          <strong>Ingreso clínico:</strong>{" "}
+                {resultado.formulacionesVigentes.length === 0 ? (
+                  <div className="inventory-message">
+                    El paciente no tiene formulaciones vigentes para
+                    dispensación.
+                  </div>
+                ) : (
+                  resultado.formulacionesVigentes.map((formulacion) => (
+                    <article key={formulacion.formulacionId} style={cardStyle}>
+                      <h3 style={headingStyle}>
+                        Formulación #{formulacion.formulacionId}
+                      </h3>
+
+                      <div style={gridStyle}>
+                        <DataField label="Ingreso clínico">
                           {formulacion.atencion.numeroIngreso}
-                        </p>
+                        </DataField>
 
-                        <p>
-                          <strong>Diagnóstico:</strong>{" "}
-                          {formulacion.diagnostico
-                            ? `${formulacion.diagnostico.nombre} (${formulacion.diagnostico.codigoCie10 ?? "Sin CIE-10"})`
-                            : "No registrado"}
-                        </p>
-
-                        <p>
-                          <strong>Profesional:</strong>{" "}
+                        <DataField label="Profesional">
                           {formulacion.atencion.profesional.nombre}
-                        </p>
-                      </div>
+                        </DataField>
 
-                      <div>
-                        <p>
-                          <strong>Fecha de formulación:</strong>{" "}
+                        <DataField label="Fecha de formulación">
                           {formatDate(formulacion.fechaFormulacion)}
-                        </p>
+                        </DataField>
 
-                        <p>
-                          <strong>Vigente hasta:</strong>{" "}
+                        <DataField label="Vigente hasta">
                           {formatDate(formulacion.fechaFinVigencia)}
-                        </p>
+                        </DataField>
 
-                        <p>
-                          <strong>Estado:</strong> {formulacion.estado}
-                        </p>
+                        <DataField label="Estado">
+                          {formulacion.estado}
+                        </DataField>
                       </div>
-                    </div>
 
-                    {formulacion.indicaciones && (
-                      <p style={{ marginTop: 12 }}>
-                        <strong>Indicaciones:</strong>{" "}
-                        {formulacion.indicaciones}
+                      <p style={{ margin: "14px 0 6px" }}>
+                        <strong>Diagnóstico:</strong>{" "}
+                        {formulacion.diagnostico
+                          ? `${formulacion.diagnostico.nombre} (${formulacion.diagnostico.codigoCie10 ?? "Sin CIE-10"})`
+                          : "No registrado"}
                       </p>
-                    )}
 
-                    <div
-                      style={{
-                        overflowX: "auto",
-                        marginTop: 20,
-                      }}
-                    >
-                      <table
+                      {formulacion.indicaciones && (
+                        <p>
+                          <strong>Indicaciones:</strong>{" "}
+                          {formulacion.indicaciones}
+                        </p>
+                      )}
+
+                      <div
+                        className="inventory-table-container"
                         style={{
-                          width: "100%",
-                          borderCollapse: "collapse",
-                          minWidth: 850,
+                          overflowX: "auto",
+                          marginTop: 12,
+                          background: "var(--s007-surface)",
                         }}
                       >
-                        <thead
+                        <table
+                          className="inventory-table"
                           style={{
-                            background: "#f3f6f9",
+                            width: "100%",
+                            minWidth: 950,
+                            tableLayout: "auto",
                           }}
                         >
-                          <tr>
-                            <th style={tableCellStyle}>Medicamento</th>
-                            <th style={tableCellStyle}>Concentración</th>
-                            <th style={tableCellStyle}>Forma</th>
-                            <th style={tableCellStyle}>Posología</th>
-                            <th style={tableCellStyle}>Formulada / entregada / pendiente</th>
-                            <th style={tableCellStyle}>Acción</th>
-                          </tr>
-                        </thead>
+                          <thead>
+                            <tr>
+                              <th>Medicamento</th>
+                              <th>Concentración</th>
+                              <th>Forma farmacéutica</th>
+                              <th>Posología</th>
+                              <th>Formulada</th>
+                              <th>Entregada</th>
+                              <th>Pendiente</th>
+                              <th>Acción</th>
+                            </tr>
+                          </thead>
 
-                        <tbody>
-                          {formulacion.medicamentos.map((medicamento) => (
-                            <tr key={medicamento.detalleFormulacionId}>
-                              <td style={tableCellStyle}>
-                                <strong>{medicamento.medicamento}</strong>
-
-                                <div
+                          <tbody>
+                            {formulacion.medicamentos.map((medicamento) => (
+                              <tr key={medicamento.detalleFormulacionId}>
+                                <td
                                   style={{
-                                    fontSize: 13,
-                                    marginTop: 4,
+                                    ...tableCellStyle,
+                                    minWidth: 135,
                                   }}
                                 >
-                                  Vía: {medicamento.viaAdministracion}
-                                </div>
-                              </td>
+                                  <strong>{medicamento.medicamento}</strong>
 
-                              <td style={tableCellStyle}>
-                                {medicamento.concentracion}
-                              </td>
+                                  <small
+                                    style={{
+                                      display: "block",
+                                      color: "var(--s007-muted)",
+                                    }}
+                                  >
+                                    Vía:{" "}
+                                    {medicamento.viaAdministracion ||
+                                      "No registrada"}
+                                  </small>
+                                </td>
 
-                              <td style={tableCellStyle}>
-                                {medicamento.formaFarmaceutica}
-                              </td>
+                                <td style={tableCellStyle}>
+                                  {medicamento.concentracion || "No registrada"}
+                                </td>
 
-                              <td style={tableCellStyle}>
-                                <div>Dosis: {medicamento.dosis}</div>
+                                <td style={tableCellStyle}>
+                                  {medicamento.formaFarmaceutica}
+                                </td>
 
-                                <div>Frecuencia: {medicamento.frecuencia}</div>
-
-                                <div>Duración: {medicamento.duracion}</div>
-                              </td>
-
-                              <td style={tableCellStyle}>
-                                {medicamento.cantidadFormulada} / {medicamento.cantidadEntregada} / {medicamento.cantidadPendiente}
-                              </td>
-
-                              <td style={tableCellStyle}>
-                                <button
-                                  type="button"
-                                  className="inventory-receipt-submit"
-                                  disabled={confirmando || medicamento.cantidadPendiente <= 0}
-                                  onClick={() =>
-                                    seleccionarMedicamento(
-                                      formulacion,
-                                      medicamento,
-                                    )
-                                  }
+                                <td
+                                  style={{
+                                    ...tableCellStyle,
+                                    minWidth: 145,
+                                  }}
                                 >
-                                  Seleccionar
-                                </button>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </article>
-                ))
-              )}
+                                  <div>Dosis: {medicamento.dosis}</div>
+
+                                  <div>
+                                    Frecuencia: {medicamento.frecuencia}
+                                  </div>
+
+                                  <div>Duración: {medicamento.duracion}</div>
+                                </td>
+
+                                <td style={numberCellStyle}>
+                                  {medicamento.cantidadFormulada}
+                                </td>
+
+                                <td style={numberCellStyle}>
+                                  {medicamento.cantidadEntregada}
+                                </td>
+
+                                <td style={numberCellStyle}>
+                                  <strong>
+                                    {medicamento.cantidadPendiente}
+                                  </strong>
+                                </td>
+
+                                <td style={tableCellStyle}>
+                                  {medicamento.cantidadPendiente <= 0 ? (
+                                    <span
+                                      className="dispensation-documents__tag dispensation-documents__tag--delivery-confirmada"
+                                      style={{
+                                        gap: 5,
+                                        whiteSpace: "nowrap",
+                                      }}
+                                    >
+                                      <CheckCircle2 size={14} />
+                                      Entrega completa
+                                    </span>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      style={secondaryButtonStyle}
+                                      disabled={ocupado || recuperandoEntrega}
+                                      onClick={() =>
+                                        seleccionarMedicamento(
+                                          formulacion,
+                                          medicamento,
+                                        )
+                                      }
+                                    >
+                                      <Pill size={14} />
+                                      Dispensar
+                                    </button>
+                                  )}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </article>
+                  ))
+                )}
+              </section>
+            </>
+          )}
+
+          {dispensacionConfirmada && !modalAbierto && (
+            <section
+              style={{
+                ...cardStyle,
+                borderLeft: "3px solid #249b69",
+              }}
+            >
+              <h3 style={headingStyle}>Última entrega registrada</h3>
+
+              <div style={gridStyle}>
+                <DataField label="Número de dispensación">
+                  {dispensacionConfirmada.numeroDispensacion}
+                </DataField>
+
+                <DataField label="Estado">
+                  {dispensacionConfirmada.estado}
+                </DataField>
+
+                <DataField label="Medicamento">
+                  {dispensacionConfirmada.medicamento}{" "}
+                  {dispensacionConfirmada.concentracion}
+                </DataField>
+              </div>
+
+              <div style={actionsStyle}>
+                <button
+                  type="button"
+                  style={secondaryButtonStyle}
+                  onClick={() => setModalAbierto(true)}
+                  disabled={ocupado}
+                >
+                  <FileText size={15} />
+                  Ver entrega y comprobante
+                </button>
+
+                <button
+                  type="button"
+                  style={neutralButtonStyle}
+                  onClick={() => cambiarSeccion("history")}
+                  disabled={ocupado}
+                >
+                  <History size={15} />
+                  Ir al historial
+                </button>
+              </div>
             </section>
+          )}
+        </section>
+      )}
 
-            {seleccion && (
-              <section style={cardStyle}>
-                <h2>Validar medicamento para dispensación</h2>
-
-                <p style={{ marginTop: 12 }}>
-                  <strong>Medicamento:</strong>{" "}
+      {!isAdministrator &&
+        modalAbierto &&
+        (seleccion || dispensacionConfirmada) && (
+          <DispensationModal
+            title={
+              dispensacionConfirmada
+                ? "Entrega registrada"
+                : "Dispensar medicamento"
+            }
+            subtitle={
+              dispensacionConfirmada
+                ? dispensacionConfirmada.numeroDispensacion
+                : `Formulación #${seleccion?.formulacion.formulacionId} · Ingreso ${seleccion?.formulacion.atencion.numeroIngreso}`
+            }
+            busy={ocupado}
+            onClose={cerrarModal}
+          >
+            {!dispensacionConfirmada && seleccion && resultado && (
+              <>
+                <h3
+                  style={{
+                    ...headingStyle,
+                    fontSize: 15,
+                  }}
+                >
                   {seleccion.medicamento.medicamento}{" "}
                   {seleccion.medicamento.concentracion}
-                </p>
+                </h3>
 
-                <p>
-                  <strong>Cantidad formulada:</strong>{" "}
-                  {seleccion.medicamento.cantidad}
-                </p>
+                <div style={gridStyle}>
+                  <DataField label="Paciente">
+                    {resultado.paciente.nombres} {resultado.paciente.apellidos}
+                  </DataField>
 
-                {!dispensacionConfirmada && (
-                  <form onSubmit={validarMedicamento} style={{ marginTop: 20 }}>
-                    <div
-                      style={{
-                        display: "grid",
-                        gridTemplateColumns:
-                          "repeat(auto-fit, minmax(240px, 1fr))",
-                        gap: 20,
-                      }}
-                    >
-                      <div>
-                        <label htmlFor="bodegaId" style={labelStyle}>
-                          Bodega de dispensación
-                        </label>
+                  <DataField label="Documento">
+                    {resultado.paciente.numeroDocumento}
+                  </DataField>
 
-                        <select
-                          id="bodegaId"
-                          value={bodegaId}
-                          onChange={(event) => {
-                            setBodegaId(event.target.value);
-                            limpiarValidacion();
-                          }}
-                          style={fieldStyle}
-                          disabled={validando || confirmando}
-                          required
-                        >
-                          <option value="">Seleccione una bodega</option>
+                  <DataField label="Forma farmacéutica">
+                    {seleccion.medicamento.formaFarmaceutica}
+                  </DataField>
 
-                          {bodegas.map((bodega) => (
-                            <option key={bodega.id} value={bodega.id}>
-                              {bodega.nombre} — {bodega.sede.nombre}
-                            </option>
-                          ))}
-                        </select>
+                  <DataField label="Vía de administración">
+                    {seleccion.medicamento.viaAdministracion || "No registrada"}
+                  </DataField>
+                </div>
 
-                        {cargandoBodegas && <p>Consultando bodegas...</p>}
+                <div
+                  style={{
+                    display: "grid",
+                    gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+                    gap: 8,
+                    marginTop: 16,
+                  }}
+                >
+                  <QuantityCard
+                    label="Formuladas"
+                    value={seleccion.medicamento.cantidadFormulada}
+                  />
 
-                        {errorBodegas && (
-                          <p
-                            role="alert"
-                            style={{
-                              color: "#b42318",
-                            }}
-                          >
-                            {errorBodegas}
-                          </p>
+                  <QuantityCard
+                    label="Entregadas"
+                    value={seleccion.medicamento.cantidadEntregada}
+                  />
+
+                  <QuantityCard
+                    label="Pendientes"
+                    value={seleccion.medicamento.cantidadPendiente}
+                    pending
+                  />
+                </div>
+
+                <form onSubmit={validarMedicamento} style={{ marginTop: 18 }}>
+                  <div style={gridStyle}>
+                    <div>
+                      <label htmlFor="bodegaId" style={labelStyle}>
+                        Bodega de dispensación
+                      </label>
+
+                      <select
+                        id="bodegaId"
+                        value={bodegaId}
+                        onChange={(event) => {
+                          setBodegaId(event.target.value);
+                          limpiarValidacion();
+                        }}
+                        style={fieldStyle}
+                        disabled={ocupado || recuperandoEntrega}
+                        required
+                      >
+                        <option value="">Seleccione una bodega</option>
+
+                        {bodegas.map((bodega) => (
+                          <option key={bodega.id} value={bodega.id}>
+                            {getWarehouseLabel(bodega)}
+                          </option>
+                        ))}
+                      </select>
+
+                      {cargandoBodegas && <p>Consultando bodegas...</p>}
+
+                      {errorBodegas && <p role="alert">{errorBodegas}</p>}
+
+                      {!cargandoBodegas &&
+                        !errorBodegas &&
+                        bodegas.length === 0 && (
+                          <p>No hay bodegas habilitadas para dispensación.</p>
                         )}
-
-                        {!cargandoBodegas &&
-                          !errorBodegas &&
-                          bodegas.length === 0 && (
-                            <p>No hay bodegas habilitadas para dispensación.</p>
-                          )}
-                      </div>
-
-                      <div>
-                        <label htmlFor="cantidad" style={labelStyle}>
-                          Cantidad a dispensar
-                        </label>
-
-                        <input
-                          id="cantidad"
-                          type="number"
-                          min={1}
-                          max={seleccion.medicamento.cantidadPendiente}
-                          step={1}
-                          value={cantidad}
-                          onChange={(event) => {
-                            setCantidad(event.target.value);
-                            limpiarValidacion();
-                          }}
-                          style={fieldStyle}
-                          disabled={validando || confirmando}
-                          required
-                        />
-                      </div>
                     </div>
+
+                    <div>
+                      <label htmlFor="cantidad" style={labelStyle}>
+                        Cantidad a dispensar
+                      </label>
+
+                      <input
+                        id="cantidad"
+                        type="number"
+                        min={1}
+                        max={seleccion.medicamento.cantidadPendiente}
+                        step={1}
+                        value={cantidad}
+                        onChange={(event) => {
+                          setCantidad(event.target.value);
+                          limpiarValidacion();
+                        }}
+                        style={fieldStyle}
+                        disabled={ocupado || recuperandoEntrega}
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <div style={actionsStyle}>
+                    <button
+                      type="button"
+                      style={neutralButtonStyle}
+                      onClick={cerrarModal}
+                      disabled={ocupado}
+                    >
+                      Cancelar
+                    </button>
 
                     <button
                       type="submit"
-                      className="inventory-receipt-submit"
+                      style={secondaryButtonStyle}
                       disabled={
-                        validando ||
-                        confirmando ||
+                        ocupado ||
+                        recuperandoEntrega ||
                         !bodegaId ||
                         !cantidad ||
                         cargandoBodegas ||
                         Boolean(errorBodegas)
                       }
-                      style={{ marginTop: 20 }}
                     >
                       {validando
                         ? "Validando existencias..."
-                        : "Validar dispensación"}
+                        : "Validar disponibilidad"}
                     </button>
-                  </form>
-                )}
+                  </div>
+                </form>
 
                 {errorValidacion && (
-                  <div
-                    className="inventory-message"
-                    role="alert"
-                    style={{ marginTop: 20 }}
-                  >
+                  <div className="inventory-message" role="alert">
                     {errorValidacion}
                   </div>
                 )}
 
-                {validacion && !dispensacionConfirmada && (
-                  <div
-                    style={{
-                      ...cardStyle,
-                      background: "#f5fafb",
-                    }}
-                  >
-                    <h3>Resultado de la validación</h3>
+                {validacion && (
+                  <section style={cardStyle}>
+                    <h3 style={headingStyle}>Resultado de la validación</h3>
 
-                    <p style={{ marginTop: 12 }}>
-                      <strong>Resultado:</strong> {validacion.mensaje}
-                    </p>
+                    <div
+                      style={{
+                        ...noticeStyle,
+                        borderLeftColor: "#249b69",
+                        marginBottom: 14,
+                      }}
+                    >
+                      {validacion.mensaje}
+                    </div>
 
-                    <p>
-                      <strong>Bodega:</strong> {validacion.inventario.bodega}
-                    </p>
+                    <div style={gridStyle}>
+                      <DataField label="Bodega">
+                        {validacion.inventario.bodega}
+                      </DataField>
 
-                    <p>
-                      <strong>Sede:</strong> {validacion.inventario.sede}
-                    </p>
+                      <DataField label="Sede">
+                        {validacion.inventario.sede}
+                      </DataField>
 
-                    <p>
-                      <strong>Existencias disponibles:</strong>{" "}
-                      {validacion.inventario.stockDisponible}
-                    </p>
+                      <DataField label="Existencias disponibles">
+                        {validacion.inventario.stockDisponible}
+                      </DataField>
 
-                    <p>
-                      <strong>Cantidad solicitada:</strong>{" "}
-                      {validacion.medicamento.cantidadAValidar}
-                    </p>
+                      <DataField label="Cantidad solicitada">
+                        {validacion.medicamento.cantidadAValidar}
+                      </DataField>
+                    </div>
 
-                    <h4 style={{ marginTop: 20 }}>
+                    <h4
+                      style={{
+                        ...headingStyle,
+                        fontSize: 14,
+                        marginTop: 18,
+                      }}
+                    >
                       Lotes sugeridos para dispensación
                     </h4>
 
                     <div
-                      style={{
-                        overflowX: "auto",
-                        marginTop: 12,
-                      }}
+                      className="inventory-table-container"
+                      style={{ overflowX: "auto" }}
                     >
                       <table
+                        className="inventory-table"
                         style={{
                           width: "100%",
-                          borderCollapse: "collapse",
-                          minWidth: 600,
+                          minWidth: 540,
+                          tableLayout: "auto",
                         }}
                       >
-                        <thead
-                          style={{
-                            background: "#eaf1f5",
-                          }}
-                        >
+                        <thead>
                           <tr>
-                            <th style={tableCellStyle}>Lote</th>
-                            <th style={tableCellStyle}>Vencimiento</th>
-                            <th style={tableCellStyle}>Disponible</th>
-                            <th style={tableCellStyle}>Sugerido</th>
+                            <th>Lote</th>
+                            <th>Vencimiento</th>
+                            <th>Disponible</th>
+                            <th>Cantidad sugerida</th>
                           </tr>
                         </thead>
 
@@ -988,11 +1659,11 @@ function Dispensations() {
                                 {formatDate(lote.fechaVencimiento)}
                               </td>
 
-                              <td style={tableCellStyle}>
+                              <td style={numberCellStyle}>
                                 {lote.cantidadDisponible}
                               </td>
 
-                              <td style={tableCellStyle}>
+                              <td style={numberCellStyle}>
                                 {lote.cantidadSugerida}
                               </td>
                             </tr>
@@ -1001,284 +1672,285 @@ function Dispensations() {
                       </table>
                     </div>
 
-                    <div
-                      style={{
-                        marginTop: 22,
-                        padding: 16,
-                        background: "#fff5e6",
-                        border: "1px solid #eacb91",
-                        borderRadius: 8,
-                      }}
-                    >
+                    <div style={noticeStyle}>
                       <strong>Confirmación de entrega</strong>
 
-                      <p style={{ marginTop: 10 }}>
-                        La validación fue satisfactoria. Al confirmar, se
-                        registrará la dispensación y se descontará la cantidad
-                        entregada del inventario.
+                      <p>
+                        Al confirmar se registrará la dispensación y se
+                        descontarán las unidades entregadas del inventario.
                       </p>
 
                       <p>
                         Verifica el paciente, medicamento, cantidad y bodega
                         antes de continuar.
                       </p>
+                    </div>
 
+                    <div style={actionsStyle}>
                       <button
                         type="button"
                         style={primaryButtonStyle}
                         onClick={() => void confirmarDispensacion()}
-                        disabled={confirmando || !datosValidados}
+                        disabled={
+                          ocupado || recuperandoEntrega || !datosValidados
+                        }
                       >
                         {confirmando
                           ? "Registrando dispensación..."
                           : "Confirmar dispensación"}
                       </button>
                     </div>
-                  </div>
+                  </section>
                 )}
 
                 {errorRegistro && (
-                  <div
-                    className="inventory-message"
-                    role="alert"
-                    style={{ marginTop: 20 }}
-                  >
+                  <div className="inventory-message" role="alert">
                     {errorRegistro}
                   </div>
                 )}
 
-                {dispensacionConfirmada && (
-                  <section
+                {recuperandoEntrega && (
+                  <div style={noticeStyle}>
+                    <p>
+                      La operación requiere recuperación antes de continuar.
+                    </p>
+
+                    <button
+                      type="button"
+                      style={secondaryButtonStyle}
+                      onClick={() => void recuperarEntregaPendiente()}
+                      disabled={ocupado}
+                    >
+                      Recuperar entrega
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+
+            {dispensacionConfirmada && (
+              <>
+                <div
+                  style={{
+                    ...noticeStyle,
+                    borderLeftColor: "#249b69",
+                    marginTop: 0,
+                  }}
+                  role="status"
+                >
+                  <div
                     style={{
-                      ...cardStyle,
-                      border: "1px solid #00aebc",
-                      background: "#f3fbfc",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 8,
                     }}
                   >
-                    <h3>Dispensación registrada correctamente</h3>
+                    <CheckCircle2 size={20} color="#249b69" />
 
-                    <p style={{ marginTop: 14 }}>
-                      <strong>Número de dispensación:</strong>{" "}
-                      {dispensacionConfirmada.numeroDispensacion}
-                    </p>
+                    <strong>Dispensación registrada correctamente</strong>
+                  </div>
 
-                    <p>
-                      <strong>Estado:</strong> {dispensacionConfirmada.estado}
-                    </p>
+                  <p>
+                    La entrega fue confirmada por el servidor y quedó registrada
+                    en el historial.
+                  </p>
+                </div>
 
-                    <p>
-                      <strong>Fecha:</strong>{" "}
-                      {formatDate(dispensacionConfirmada.fechaDispensacion)}
-                    </p>
+                <div
+                  style={{
+                    ...gridStyle,
+                    marginTop: 16,
+                  }}
+                >
+                  <DataField label="Número de dispensación">
+                    {dispensacionConfirmada.numeroDispensacion}
+                  </DataField>
 
-                    <p>
-                      <strong>Medicamento:</strong>{" "}
-                      {dispensacionConfirmada.medicamento}{" "}
-                      {dispensacionConfirmada.concentracion}
-                    </p>
+                  <DataField label="Fecha">
+                    {formatDate(dispensacionConfirmada.fechaDispensacion)}
+                  </DataField>
 
-                    <p>
-                      <strong>Cantidad entregada:</strong>{" "}
+                  <DataField label="Estado">
+                    {dispensacionConfirmada.estado}
+                  </DataField>
+
+                  <DataField label="Medicamento">
+                    {dispensacionConfirmada.medicamento}{" "}
+                    {dispensacionConfirmada.concentracion}
+                  </DataField>
+
+                  {dispensacionConfirmada.cantidad > 0 && (
+                    <DataField label="Cantidad entregada">
                       {dispensacionConfirmada.cantidad}
-                    </p>
+                    </DataField>
+                  )}
 
-                    <p>
-                      <strong>Bodega:</strong> {dispensacionConfirmada.bodega}
-                    </p>
+                  <DataField label="Bodega">
+                    {dispensacionConfirmada.bodega}
+                  </DataField>
+                </div>
 
-                    <p
-                      style={{
-                        marginTop: 14,
-                        color: "#52677c",
-                      }}
+                <div style={actionsStyle}>
+                  {!comprobante && (
+                    <button
+                      type="button"
+                      style={secondaryButtonStyle}
+                      onClick={() => void generarComprobante()}
+                      disabled={ocupado}
                     >
-                      La entrega fue confirmada por el servidor. El inventario
-                      se actualizó y quedó registrado el movimiento
-                      correspondiente.
-                    </p>
+                      <FileText size={16} />
 
-                    {!comprobante && (
-                      <button
-                        type="button"
-                        style={{
-                          ...secondaryButtonStyle,
-                          marginTop: 16,
-                        }}
-                        onClick={() => void generarComprobante()}
-                        disabled={generandoComprobante}
-                      >
-                        {generandoComprobante
-                          ? "Generando comprobante..."
-                          : "Generar comprobante"}
-                      </button>
-                    )}
+                      {generandoComprobante
+                        ? "Generando comprobante..."
+                        : "Generar comprobante"}
+                    </button>
+                  )}
 
-                    {errorComprobante && (
-                      <div
-                        className="inventory-message"
-                        role="alert"
-                        style={{ marginTop: 18 }}
-                      >
-                        {errorComprobante}
-                      </div>
-                    )}
-                  </section>
+                  <button
+                    type="button"
+                    style={primaryButtonStyle}
+                    onClick={() => cambiarSeccion("history")}
+                    disabled={ocupado}
+                  >
+                    <History size={16} />
+                    Gestionar comprobante y soporte
+                  </button>
+                </div>
+
+                {errorComprobante && (
+                  <div className="inventory-message" role="alert">
+                    {errorComprobante}
+                  </div>
                 )}
+              </>
+            )}
 
-                {comprobante && (
-                  <section style={cardStyle}>
-                    <div
-                      style={{
-                        borderBottom: "2px solid #00aebc",
-                        paddingBottom: 14,
-                        marginBottom: 20,
-                      }}
-                    >
-                      <span
-                        style={{
-                          color: "#00aebc",
-                          fontWeight: 700,
-                          letterSpacing: 1,
-                        }}
-                      >
-                        SISTEMA 007
-                      </span>
+            {comprobante && (
+              <section style={cardStyle}>
+                <h3 style={headingStyle}>Comprobante de dispensación</h3>
 
-                      <h2
-                        style={{
-                          color: "#062b55",
-                          marginTop: 8,
-                        }}
-                      >
-                        Comprobante de dispensación
-                      </h2>
-                    </div>
+                <div style={gridStyle}>
+                  <DataField label="Número de comprobante">
+                    {comprobante.numeroComprobante}
+                  </DataField>
 
-                    <p>
-                      <strong>Número de comprobante:</strong>{" "}
-                      {comprobante.numeroComprobante}
-                    </p>
+                  <DataField label="Fecha">
+                    {formatDate(comprobante.fechaComprobante)}
+                  </DataField>
 
-                    <p>
-                      <strong>Fecha del comprobante:</strong>{" "}
-                      {formatDate(comprobante.fechaComprobante)}
-                    </p>
+                  <DataField label="Número de dispensación">
+                    {comprobante.numeroDispensacion}
+                  </DataField>
 
-                    <p>
-                      <strong>Número de dispensación:</strong>{" "}
-                      {comprobante.numeroDispensacion}
-                    </p>
+                  <DataField label="Paciente">
+                    {comprobante.paciente.nombres}{" "}
+                    {comprobante.paciente.apellidos}
+                  </DataField>
 
-                    <h3 style={{ marginTop: 22 }}>Datos del paciente</h3>
+                  <DataField label="Documento">
+                    {comprobante.paciente.tipoDocumento}{" "}
+                    {comprobante.paciente.numeroDocumento}
+                  </DataField>
 
-                    <p>
-                      <strong>Nombre:</strong> {comprobante.paciente.nombres}{" "}
-                      {comprobante.paciente.apellidos}
-                    </p>
+                  <DataField label="Sede">{comprobante.sede}</DataField>
 
-                    <p>
-                      <strong>Documento:</strong>{" "}
-                      {comprobante.paciente.tipoDocumento}{" "}
-                      {comprobante.paciente.numeroDocumento}
-                    </p>
+                  <DataField label="Bodega">{comprobante.bodega}</DataField>
 
-                    <h3 style={{ marginTop: 22 }}>Información de entrega</h3>
+                  <DataField label="Responsable">
+                    {comprobante.dispensadoPor.nombre}
+                  </DataField>
+                </div>
 
-                    <p>
-                      <strong>Sede:</strong> {comprobante.sede}
-                    </p>
+                <h4
+                  style={{
+                    ...headingStyle,
+                    fontSize: 14,
+                    marginTop: 18,
+                  }}
+                >
+                  Medicamentos entregados
+                </h4>
 
-                    <p>
-                      <strong>Bodega:</strong> {comprobante.bodega}
-                    </p>
+                <div
+                  className="inventory-table-container"
+                  style={{ overflowX: "auto" }}
+                >
+                  <table
+                    className="inventory-table"
+                    style={{
+                      width: "100%",
+                      minWidth: 650,
+                      tableLayout: "auto",
+                    }}
+                  >
+                    <thead>
+                      <tr>
+                        <th>Medicamento</th>
+                        <th>Concentración</th>
+                        <th>Cantidad</th>
+                        <th>Lote</th>
+                        <th>Vencimiento</th>
+                      </tr>
+                    </thead>
 
-                    <p>
-                      <strong>Responsable de dispensación:</strong>{" "}
-                      {comprobante.dispensadoPor.nombre}
-                    </p>
+                    <tbody>
+                      {comprobante.medicamentos.map((medicamento, index) => (
+                        <tr key={`${medicamento.numeroLote}-${index}`}>
+                          <td style={tableCellStyle}>
+                            {medicamento.medicamento}
+                          </td>
 
-                    <h3 style={{ marginTop: 22 }}>Medicamentos entregados</h3>
+                          <td style={tableCellStyle}>
+                            {medicamento.concentracion}
+                          </td>
 
-                    <div
-                      style={{
-                        overflowX: "auto",
-                        marginTop: 14,
-                      }}
-                    >
-                      <table
-                        style={{
-                          width: "100%",
-                          borderCollapse: "collapse",
-                          minWidth: 650,
-                        }}
-                      >
-                        <thead
-                          style={{
-                            background: "#f3f6f9",
-                          }}
-                        >
-                          <tr>
-                            <th style={tableCellStyle}>Medicamento</th>
-                            <th style={tableCellStyle}>Concentración</th>
-                            <th style={tableCellStyle}>Cantidad</th>
-                            <th style={tableCellStyle}>Lote</th>
-                            <th style={tableCellStyle}>Vencimiento</th>
-                          </tr>
-                        </thead>
+                          <td style={numberCellStyle}>
+                            {medicamento.cantidadEntregada}
+                          </td>
 
-                        <tbody>
-                          {comprobante.medicamentos.map(
-                            (medicamento, index) => (
-                              <tr key={`${medicamento.numeroLote}-${index}`}>
-                                <td style={tableCellStyle}>
-                                  {medicamento.medicamento}
-                                </td>
+                          <td style={tableCellStyle}>
+                            {medicamento.numeroLote}
+                          </td>
 
-                                <td style={tableCellStyle}>
-                                  {medicamento.concentracion}
-                                </td>
+                          <td style={tableCellStyle}>
+                            {formatDate(medicamento.fechaVencimiento)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
 
-                                <td style={tableCellStyle}>
-                                  {medicamento.cantidadEntregada}
-                                </td>
+                <div
+                  style={{
+                    ...noticeStyle,
+                    borderLeftColor: "#249b69",
+                  }}
+                >
+                  <strong>Comprobante generado</strong>
 
-                                <td style={tableCellStyle}>
-                                  {medicamento.numeroLote}
-                                </td>
+                  <p>
+                    El comprobante quedó registrado. Desde Historial y soportes
+                    podrás consultar el documento y gestionar la firma o el
+                    soporte de recepción.
+                  </p>
+                </div>
 
-                                <td style={tableCellStyle}>
-                                  {formatDate(medicamento.fechaVencimiento)}
-                                </td>
-                              </tr>
-                            ),
-                          )}
-                        </tbody>
-                      </table>
-                    </div>
-
-                    <div
-                      style={{
-                        marginTop: 22,
-                        padding: 14,
-                        borderRadius: 8,
-                        background: "#f3f6f9",
-                      }}
-                    >
-                      <strong>Comprobante generado</strong>
-
-                      <p style={{ marginTop: 8 }}>
-                        El comprobante quedó registrado en el sistema. La
-                        descarga y el registro de firma del paciente se
-                        incorporarán en la siguiente etapa.
-                      </p>
-                    </div>
-                  </section>
-                )}
+                <div style={actionsStyle}>
+                  <button
+                    type="button"
+                    style={secondaryButtonStyle}
+                    onClick={() => cambiarSeccion("history")}
+                    disabled={ocupado}
+                  >
+                    <FileText size={16} />
+                    Ir al comprobante y soporte
+                  </button>
+                </div>
               </section>
             )}
-          </>
+          </DispensationModal>
         )}
-      </section>
     </main>
   );
 }
