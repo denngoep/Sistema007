@@ -24,6 +24,24 @@ export class AuthRepository {
     });
   }
 
+  findByUsername(nombreUsuario: string) {
+    return this.prisma.usuario.findFirst({
+      where: { nombreUsuario: nombreUsuario.trim().toUpperCase() },
+      include: { roles: { select: { rol: true } } },
+    });
+  }
+
+  findById(id: number) {
+    return this.prisma.usuario.findUnique({ where: { id } });
+  }
+
+  changeTemporaryPassword(id: number, password: string) {
+    return this.prisma.usuario.update({
+      where: { id },
+      data: { password, debeCambiarPassword: false, intentosFallidos: 0 },
+    });
+  }
+
   // Crea un nuevo usuario
   createUser(data: CreateAuthUserParams) {
     return this.prisma.usuario.create({
@@ -146,7 +164,7 @@ export class AuthRepository {
 
       await tx.usuario.update({
         where: { id: usuarioId },
-        data: { password: hashedPassword },
+        data: { password: hashedPassword, debeCambiarPassword: false },
       });
 
       await tx.recuperacionPassword.updateMany({

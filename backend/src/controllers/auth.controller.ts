@@ -1,9 +1,12 @@
-import { Body, Controller, Post } from '@nestjs/common';
+import { Body, Controller, Post, Req, UseGuards } from '@nestjs/common';
+import type { Request } from 'express';
 import { AuthService } from '../services/auth.service';
 import { LoginDto } from '../dto/login.dto';
 import { GoogleLoginDto } from '../dto/google-login.dto';
 import { RequestPasswordRecoveryDto } from '../dto/request-password-recovery.dto';
 import { ResetPasswordDto } from '../dto/reset-password.dto';
+import { ChangeTemporaryPasswordDto } from '../dto/change-temporary-password.dto';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 
 @Controller('api/auth')
 export class AuthController {
@@ -39,5 +42,17 @@ export class AuthController {
   @Post('reset-password')
   resetPassword(@Body() dto: ResetPasswordDto) {
     return this.authService.resetPassword(dto);
+  }
+
+  @Post('change-temporary-password')
+  @UseGuards(JwtAuthGuard)
+  changeTemporaryPassword(
+    @Req() request: Request & { user?: { sub: number } },
+    @Body() dto: ChangeTemporaryPasswordDto,
+  ) {
+    return this.authService.changeTemporaryPassword(
+      request.user?.sub ?? 0,
+      dto,
+    );
   }
 }

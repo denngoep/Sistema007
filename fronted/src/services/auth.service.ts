@@ -1,7 +1,7 @@
 import type { UserRole } from "./users.service";
 
 export interface LoginRequest {
-  email: string;
+  nombreUsuario: string;
   password: string;
   captchaToken: string;
 }
@@ -9,9 +9,12 @@ export interface LoginRequest {
 export interface LoginUser {
   id: number;
   nombre: string;
+  nombreUsuario?: string | null;
   email: string;
   rol: UserRole;
+  roles?: UserRole[];
   activo: boolean;
+  debeCambiarPassword?: boolean;
 }
 
 export interface LoginResponse {
@@ -23,9 +26,13 @@ export interface LoginResponse {
 
 const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:3000").replace(/\/$/, "");
 
+const connectionMessage =
+  "No fue posible conectar con el servicio de autenticación. Verifica que el backend esté iniciado e intenta nuevamente.";
+
 export async function loginUser(
   credentials: LoginRequest,
 ): Promise<LoginResponse> {
+  try {
   const response = await fetch(`${API_URL}/api/auth/login`, {
     method: "POST",
     headers: {
@@ -44,5 +51,27 @@ export async function loginUser(
     throw new Error(message);
   }
 
-  return data;
+    return data;
+  } catch (error) {
+    if (
+      error instanceof TypeError &&
+      /fetch|network/i.test(error.message)
+    ) {
+      throw new Error(connectionMessage, { cause: error });
+    }
+
+    throw error;
+  }
+}
+
+export async function changeTemporaryPassword(passwordActual: string, nuevaPassword: string) {
+  const token = localStorage.getItem("token");
+  const response = await fetch(`${API_URL}/api/auth/change-temporary-password`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token ?? ""}` },
+    body: JSON.stringify({ passwordActual, nuevaPassword }),
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) throw new Error(typeof data?.message === "string" ? data.message : "No fue posible actualizar la contraseña");
+  return data as { success: boolean; message: string };
 }

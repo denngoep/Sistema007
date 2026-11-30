@@ -4,6 +4,7 @@ import type { UserRole } from "./services/users.service";
 import Home from "./pages/Home";
 import Login from "./pages/Login";
 import ForgotPassword from "./pages/ForgotPassword";
+import ChangeTemporaryPassword from "./pages/ChangeTemporaryPassword";
 import Dashboard from "./pages/Dashboard";
 
 import Users from "./pages/Users";
@@ -20,6 +21,7 @@ import ClinicalHistory from "./pages/ClinicalHistory";
 import Inventory from "./pages/Inventory";
 import InventoryReceiptManage from "./pages/InventoryReceiptManage";
 import InventoryMovements from "./pages/InventoryMovements";
+import InventorySupports from "./pages/InventorySupports";
 
 import Dispensations from "./pages/Dispensations";
 import Reports from "./pages/Reports";
@@ -88,6 +90,7 @@ function App() {
         <Route path="/login" element={<Login />} />
 
         <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/change-password" element={<ProtectedRoute allowPasswordChange><ChangeTemporaryPassword /></ProtectedRoute>} />
 
         {/* Panel principal */}
         <Route
@@ -202,6 +205,14 @@ function App() {
           element={
             <ProtectedRoute allowedRoles={INVENTORY_ROLES}>
               <ModuleNavigation><InventoryMovements /></ModuleNavigation>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/inventory/supports"
+          element={
+            <ProtectedRoute allowedRoles={INVENTORY_ROLES}>
+              <ModuleNavigation><InventorySupports /></ModuleNavigation>
             </ProtectedRoute>
           }
         />

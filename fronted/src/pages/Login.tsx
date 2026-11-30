@@ -18,15 +18,27 @@ type AuthResponse = {
     id: number;
     nombre: string;
     email: string;
+    roles?: import("../services/users.service").UserRole[];
     activo: boolean;
   };
 };
+
+function authErrorMessage(error: unknown, fallback: string) {
+  if (
+    error instanceof TypeError &&
+    /fetch|network/i.test(error.message)
+  ) {
+    return "No fue posible conectar con el servicio de autenticación. Verifica que el backend esté iniciado e intenta nuevamente.";
+  }
+
+  return error instanceof Error ? error.message : fallback;
+}
 
 function Login() {
   const navigate = useNavigate();
   const captchaRef = useRef<ReCAPTCHA>(null);
 
-  const [email, setEmail] = useState("");
+  const [nombreUsuario, setNombreUsuario] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
@@ -57,18 +69,14 @@ function Login() {
 
     try {
       const response = await loginUser({
-        email,
+        nombreUsuario: nombreUsuario.trim().toUpperCase(),
         password,
         captchaToken,
       });
 
       saveSession(response);
     } catch (error) {
-      setMessage(
-        error instanceof Error
-          ? error.message
-          : "No fue posible iniciar sesión",
-      );
+      setMessage(authErrorMessage(error, "No fue posible iniciar sesión"));
 
       captchaRef.current?.reset();
       setCaptchaToken(null);
@@ -116,9 +124,7 @@ function Login() {
       saveSession(authData);
     } catch (error) {
       setMessage(
-        error instanceof Error
-          ? error.message
-          : "No fue posible iniciar sesión con Google",
+        authErrorMessage(error, "No fue posible iniciar sesión con Google"),
       );
     } finally {
       setGoogleLoading(false);
@@ -146,15 +152,16 @@ function Login() {
 
           <form onSubmit={handleSubmit}>
             <div className="login-field">
-              <label htmlFor="email">Correo electrónico</label>
+              <label htmlFor="nombreUsuario">Nombre de usuario</label>
 
               <input
-                id="email"
-                type="email"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                placeholder="Ingresa tu correo electrónico"
+                id="nombreUsuario"
+                type="text"
+                value={nombreUsuario}
+                onChange={(event) => setNombreUsuario(event.target.value.toUpperCase())}
+                placeholder="Ej. DT.GONZALEZ"
                 autoComplete="username"
+                pattern="[A-Za-z0-9.]+"
                 required
               />
             </div>

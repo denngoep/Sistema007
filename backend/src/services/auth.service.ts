@@ -15,6 +15,7 @@ import { GoogleLoginDto } from '../dto/google-login.dto';
 import { MailService } from './mail.service';
 import { RequestPasswordRecoveryDto } from '../dto/request-password-recovery.dto';
 import { ResetPasswordDto } from '../dto/reset-password.dto';
+import { ChangeTemporaryPasswordDto } from '../dto/change-temporary-password.dto';
 
 @Injectable()
 export class AuthService {
@@ -91,7 +92,9 @@ export class AuthService {
   async login(loginDto: LoginDto) {
     await this.verifyCaptcha(loginDto.captchaToken);
 
-    const user = await this.authRepository.findByEmail(loginDto.email);
+    const user = await this.authRepository.findByUsername(
+      loginDto.nombreUsuario,
+    );
 
     if (!user) {
       throw new UnauthorizedException('Credenciales incorrectas');
@@ -143,9 +146,12 @@ export class AuthService {
       user: {
         id: user.id,
         nombre: user.nombre,
+        nombreUsuario: user.nombreUsuario,
         email: user.correo,
         rol: user.rol,
+        roles: user.roles.map((item) => item.rol),
         activo: user.activo,
+        debeCambiarPassword: user.debeCambiarPassword,
       },
     };
   }
@@ -216,9 +222,12 @@ export class AuthService {
       user: {
         id: user.id,
         nombre: user.nombre,
+        nombreUsuario: user.nombreUsuario,
         email: user.correo,
         rol: user.rol,
+        roles: [user.rol],
         activo: user.activo,
+        debeCambiarPassword: user.debeCambiarPassword,
       },
     };
   }
@@ -321,5 +330,25 @@ export class AuthService {
       success: true,
       message: 'Contraseña actualizada correctamente',
     };
+  }
+
+  async changeTemporaryPassword(
+    usuarioId: number,
+    dto: ChangeTemporaryPasswordDto,
+  ) {
+    const user = await this.authRepository.findById(usuarioId);
+    if (!user?.activo)
+      throw new UnauthorizedException('Usuario inactivo o bloqueado');
+    if (!(await bcrypt.compare(dto.passwordActual, user.password))) {
+      throw new UnauthorizedException('La contraseña actual es incorrecta');
+    }
+    if (await bcrypt.compare(dto.nuevaPassword, user.password)) {
+      throw new UnauthorizedException('La nueva contraseña debe ser diferente');
+    }
+    await this.authRepository.changeTemporaryPassword(
+      user.id,
+      await bcrypt.hash(dto.nuevaPassword, 10),
+    );
+    return { success: true, message: 'Contraseña actualizada correctamente' };
   }
 }

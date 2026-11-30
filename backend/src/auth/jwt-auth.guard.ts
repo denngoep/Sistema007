@@ -1,6 +1,7 @@
 ﻿import {
   CanActivate,
   ExecutionContext,
+  ForbiddenException,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -8,12 +9,14 @@ import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { Request } from 'express';
 import { getJwtSecret } from './jwt.config';
+import { PrismaService } from '../prisma/prisma.service';
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
   constructor(
     private readonly jwtService: JwtService,
     private readonly configService: ConfigService,
+    private readonly prisma?: PrismaService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -44,10 +47,33 @@ export class JwtAuthGuard implements CanActivate {
         throw new UnauthorizedException('Usuario del token no válido');
       }
 
+      // A token is not sufficient on its own: account deactivation must take
+      // effect immediately instead of waiting for its expiration.
+      if (this.prisma) {
+        const current = await this.prisma.usuario.findUnique({
+          where: { id: payload.sub },
+          select: { activo: true, debeCambiarPassword: true },
+        });
+        if (!current?.activo) {
+          throw new ForbiddenException('Usuario inactivo o bloqueado');
+        }
+        if (
+          current.debeCambiarPassword &&
+          !(request.originalUrl ?? request.url ?? '').endsWith(
+            '/api/auth/change-temporary-password',
+          )
+        ) {
+          throw new ForbiddenException(
+            'Debes cambiar tu contraseña temporal para continuar',
+          );
+        }
+      }
+
       (request as Request & { user: typeof payload }).user = payload;
 
       return true;
-    } catch {
+    } catch (error) {
+      if (error instanceof ForbiddenException) throw error;
       throw new UnauthorizedException('Token inválido o vencido');
     }
   }

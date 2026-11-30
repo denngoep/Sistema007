@@ -8,6 +8,7 @@ interface ProtectedRouteProps {
   children: ReactNode;
   allowedRoles?: UserRole[];
   supervisionFallback?: ReactNode;
+  allowPasswordChange?: boolean;
 }
 
 interface SessionUser {
@@ -15,10 +16,12 @@ interface SessionUser {
   nombre: string;
   email: string;
   rol?: UserRole;
+  roles?: UserRole[];
   activo: boolean;
+  debeCambiarPassword?: boolean;
 }
 
-function ProtectedRoute({ children, allowedRoles, supervisionFallback }: ProtectedRouteProps) {
+function ProtectedRoute({ children, allowedRoles, supervisionFallback, allowPasswordChange = false }: ProtectedRouteProps) {
   const token = localStorage.getItem("token");
   const storedUser = localStorage.getItem("user");
 
@@ -37,8 +40,10 @@ function ProtectedRoute({ children, allowedRoles, supervisionFallback }: Protect
   if (!user || user.activo !== true || !user.rol || !USER_ROLES.includes(user.rol)) {
     return <Navigate to="/login" replace />;
   }
+  if (user.debeCambiarPassword === true && !allowPasswordChange) return <Navigate to="/change-password" replace />;
 
-  if (allowedRoles && !allowedRoles.includes(user.rol)) {
+  const effectiveRoles = user.roles?.length ? user.roles : [user.rol];
+  if (allowedRoles && !effectiveRoles.some((role) => role && allowedRoles.includes(role))) {
     return <FunctionalTestRouteGate user={user} supervisionFallback={supervisionFallback}>{children}</FunctionalTestRouteGate>;
   }
 
