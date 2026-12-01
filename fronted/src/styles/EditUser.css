@@ -611,3 +611,55 @@ html[data-theme="dark"] .edit-user-error {
     width: 100%;
   }
 }
+/* VISIBILIDAD DE CONTRASEÑA */
+
+.edit-user-password-wrapper {
+  position: relative;
+  width: 100%;
+}
+
+.edit-user-password-wrapper input {
+  width: 100%;
+  box-sizing: border-box;
+  padding-right: 48px !important;
+}
+
+.edit-user-password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 9px;
+  transform: translateY(-50%);
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 34px;
+  height: 34px;
+  padding: 0;
+
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #008f9b;
+  cursor: pointer;
+
+  transition: background-color 0.2s ease;
+}
+
+.edit-user-password-toggle:hover {
+  background: rgba(0, 174, 188, 0.12);
+}
+
+.edit-user-password-toggle:focus-visible {
+  outline: 2px solid #00aebc;
+  outline-offset: 2px;
+}
+
+html[data-theme="dark"] .edit-user-password-toggle {
+  color: #65dce4;
+}
+
+html[data-theme="dark"] .edit-user-password-toggle:hover {
+  background: rgba(101, 220, 228, 0.12);
+}
