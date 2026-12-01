@@ -225,7 +225,7 @@ export class AuthService {
         nombreUsuario: user.nombreUsuario,
         email: user.correo,
         rol: user.rol,
-        roles: [user.rol],
+        roles: user.roles.map((item) => item.rol),
         activo: user.activo,
         debeCambiarPassword: user.debeCambiarPassword,
       },

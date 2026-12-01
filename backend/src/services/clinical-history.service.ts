@@ -9,6 +9,7 @@ import {
 
 import { ClinicalHistoryRepository } from '../repositories/clinical-history.repository';
 import { CreateClinicalAttentionDto } from '../dto/create-clinical-attention.dto';
+import { effectiveRoles } from '../auth/authorization.policy';
 
 @Injectable()
 export class ClinicalHistoryService {
@@ -100,7 +101,10 @@ export class ClinicalHistoryService {
       throw new NotFoundException('Profesional no encontrado');
     }
 
-    if (!professional.activo || professional.rol !== 'MEDICO') {
+    if (
+      !professional.activo ||
+      !effectiveRoles(professional).includes('MEDICO')
+    ) {
       throw new ForbiddenException(
         'El profesional debe estar activo y autorizado como médico',
       );

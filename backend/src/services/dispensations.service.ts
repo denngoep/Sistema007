@@ -14,6 +14,7 @@ import { RegisterDispensationSignatureDto } from '../dto/register-dispensation-s
 import { ValidateDispensationDto } from '../dto/validate-dispensation.dto';
 
 import { DispensationsRepository } from '../repositories/dispensations.repository';
+import { effectiveRoles } from '../auth/authorization.policy';
 
 @Injectable()
 export class DispensationsService {
@@ -625,7 +626,13 @@ export class DispensationsService {
       'QUIMICO_FARMACEUTICO',
     ];
 
-    if (!rolesFarmacia.includes(usuario.rol)) {
+    if (
+      !rolesFarmacia.some((rol) =>
+        effectiveRoles(usuario).includes(
+          rol as import('../generated/prisma/enums').RolUsuario,
+        ),
+      )
+    ) {
       throw new BadRequestException(
         'El usuario no tiene un rol autorizado para realizar dispensaciones',
       );

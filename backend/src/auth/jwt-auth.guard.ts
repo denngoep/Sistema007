@@ -57,11 +57,13 @@ export class JwtAuthGuard implements CanActivate {
         if (!current?.activo) {
           throw new ForbiddenException('Usuario inactivo o bloqueado');
         }
+        const requestPath = (request.originalUrl ?? request.url ?? '').split(
+          '?',
+          1,
+        )[0];
         if (
           current.debeCambiarPassword &&
-          !(request.originalUrl ?? request.url ?? '').endsWith(
-            '/api/auth/change-temporary-password',
-          )
+          requestPath !== '/api/auth/change-temporary-password'
         ) {
           throw new ForbiddenException(
             'Debes cambiar tu contraseña temporal para continuar',

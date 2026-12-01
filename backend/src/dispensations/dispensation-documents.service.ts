@@ -12,6 +12,7 @@ import { EstadoDispensacion } from '../generated/prisma/enums';
 import { PrismaService } from '../prisma/prisma.service';
 import { DispensationsRepository } from '../repositories/dispensations.repository';
 import { DispensationSupportDto } from '../dto/dispensation-support.dto';
+import { hasAuthorizedRole } from '../auth/authorization.policy';
 
 import { PrivateDocumentStore } from './private-document.store';
 import {
@@ -46,10 +47,22 @@ export class DispensationDocumentsService {
   private async actor(id: number, tx: Prisma.TransactionClient = this.prisma) {
     const actor = await tx.usuario.findUnique({
       where: { id },
-      select: { activo: true, rol: true },
+      select: {
+        activo: true,
+        rol: true,
+        roles: { select: { rol: true } },
+        permisos: { select: { permiso: true, permitido: true } },
+      },
     });
 
-    if (!actor?.activo || !roles.includes(actor.rol)) {
+    if (
+      !actor ||
+      !hasAuthorizedRole(
+        actor,
+        roles as import('../generated/prisma/enums').RolUsuario[],
+        'DISPENSATION_WRITE',
+      )
+    ) {
       throw new ForbiddenException('Acceso farmacéutico requerido');
     }
   }

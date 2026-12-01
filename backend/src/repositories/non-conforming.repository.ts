@@ -6,6 +6,7 @@
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { InventoryDocumentsService } from '../inventory/inventory-documents.service';
+import { effectiveRoles } from '../auth/authorization.policy';
 
 interface RegistrarCustodiaData {
   detalleActaRecepcionId: number;
@@ -323,6 +324,11 @@ export class NonConformingRepository {
       const usuario = await tx.usuario.findUnique({
         where: {
           id: data.usuarioId,
+        },
+        select: {
+          activo: true,
+          rol: true,
+          roles: { select: { rol: true } },
         },
       });
 
@@ -886,7 +892,13 @@ export class NonConformingRepository {
         'REGENTE_FARMACIA',
       ];
 
-      if (!rolesAutorizados.includes(usuario.rol)) {
+      if (
+        !rolesAutorizados.some((rol) =>
+          effectiveRoles(usuario).includes(
+            rol as import('../generated/prisma/enums').RolUsuario,
+          ),
+        )
+      ) {
         throw new BadRequestException(
           'No tienes autorización para reintegrar medicamentos',
         );

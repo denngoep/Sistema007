@@ -13,6 +13,7 @@ import {
 
 import { PrismaService } from '../prisma/prisma.service';
 import { InventoryDocumentsService } from '../inventory/inventory-documents.service';
+import { effectiveRoles } from '../auth/authorization.policy';
 
 export interface CorrectInventoryReceiptDetailData {
   detalleActaId: number;
@@ -112,6 +113,7 @@ export class InventoryReceiptCorrectionRepository {
             id: true,
             activo: true,
             rol: true,
+            roles: { select: { rol: true } },
           },
         });
 
@@ -127,7 +129,9 @@ export class InventoryReceiptCorrectionRepository {
           RolUsuario.QUIMICO_FARMACEUTICO,
         ];
 
-        if (!rolesAutorizados.includes(usuario.rol)) {
+        if (
+          !rolesAutorizados.some((rol) => effectiveRoles(usuario).includes(rol))
+        ) {
           throw new ForbiddenException(
             'No tienes autorización para corregir datos de recepción',
           );

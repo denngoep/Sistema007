@@ -7,6 +7,7 @@ import {
 import { receiptSnapshot } from '../dispensations/receipt-snapshot';
 
 import { PrismaService } from '../prisma/prisma.service';
+import { effectiveRoles } from '../auth/authorization.policy';
 
 @Injectable()
 export class DispensationsRepository {
@@ -233,6 +234,8 @@ export class DispensationsRepository {
 
         rol: true,
 
+        roles: { select: { rol: true } },
+
         activo: true,
       },
     });
@@ -380,6 +383,8 @@ export class DispensationsRepository {
             activo: true,
 
             rol: true,
+
+            roles: { select: { rol: true } },
           },
         });
 
@@ -391,7 +396,11 @@ export class DispensationsRepository {
             'AUXILIAR_FARMACIA',
 
             'QUIMICO_FARMACEUTICO',
-          ].includes(usuario.rol)
+          ].some((rol) =>
+            effectiveRoles(usuario).includes(
+              rol as import('../generated/prisma/enums').RolUsuario,
+            ),
+          )
         ) {
           throw new BadRequestException('Usuario no autorizado para dispensar');
         }

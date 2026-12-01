@@ -190,6 +190,7 @@ export class ClinicalHistoryRepository {
         id: true,
         nombre: true,
         rol: true,
+        roles: { select: { rol: true } },
         activo: true,
       },
     });

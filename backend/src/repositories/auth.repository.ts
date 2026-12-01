@@ -21,6 +21,7 @@ export class AuthRepository {
   findByEmail(correo: string) {
     return this.prisma.usuario.findUnique({
       where: { correo },
+      include: { roles: { select: { rol: true } } },
     });
   }
 
