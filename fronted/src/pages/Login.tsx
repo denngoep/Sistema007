@@ -159,7 +159,7 @@ function Login() {
                 type="text"
                 value={nombreUsuario}
                 onChange={(event) => setNombreUsuario(event.target.value.toUpperCase())}
-                placeholder="Ej. DT.GONZALEZ"
+                placeholder="Ingresa tu nombre de usuario"
                 autoComplete="username"
                 pattern="[A-Za-z0-9.]+"
                 required

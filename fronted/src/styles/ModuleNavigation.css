@@ -943,10 +943,10 @@ html[data-theme="dark"]
     display: flex;
     flex: 1 1 0%;
     flex-direction: column;
-    justify-content: space-between !important;
+    justify-content: flex-start !important;
     min-height: 0;
-    gap: 16px;
-    padding: 28px 11px;
+    gap: 8px;
+    padding: 16px 11px;
     overflow-y: auto;
   }
 
