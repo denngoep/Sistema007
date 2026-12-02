@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 
 import { getClinicalHistoryByPatient } from "../services/clinical-history.service";
 
@@ -18,7 +18,6 @@ import type {
   PatientDiagnosis,
 } from "../services/formulations.service";
 
-import ClinicalAttentionForm from "../components/clinical/ClinicalAttentionForm";
 import ClinicalDetailModal from "../components/clinical/ClinicalDetailModal";
 
 import { canRegisterClinicalAttention } from "../validation/clinical-access";
@@ -585,6 +584,7 @@ function ClinicalAttentionDetail({
 
 function ClinicalHistory() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { patientId } = useParams();
 
   const canRegisterAttention = canRegisterClinicalAttention(
@@ -613,9 +613,13 @@ function ClinicalHistory() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const [showAttentionForm, setShowAttentionForm] = useState(false);
-
-  const [attentionSuccess, setAttentionSuccess] = useState("");
+  const attentionSuccess =
+    typeof location.state === "object" &&
+    location.state !== null &&
+    "attentionSuccess" in location.state &&
+    typeof location.state.attentionSuccess === "string"
+      ? location.state.attentionSuccess
+      : "";
 
   // CONSULTAR HISTORIA CLÍNICA
 
@@ -655,8 +659,6 @@ function ClinicalHistory() {
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      setShowAttentionForm(false);
-      setAttentionSuccess("");
       setSelectedAttention(null);
       setSelectedFormulation(null);
 
@@ -675,24 +677,12 @@ function ClinicalHistory() {
       return;
     }
 
-    setAttentionSuccess("");
-    setShowAttentionForm(true);
+    navigate(`/clinical-history/patient/${patientId}/attention/new`);
   };
 
   // CANCELAR ATENCIÓN
 
-  const handleCancelAttention = () => {
-    setShowAttentionForm(false);
-  };
-
   // ATENCIÓN REGISTRADA CORRECTAMENTE
-
-  const handleAttentionSuccess = async (message: string) => {
-    setAttentionSuccess(message);
-    setShowAttentionForm(false);
-
-    await loadClinicalHistory();
-  };
 
   // ABRIR DETALLE DE ATENCIÓN
 
@@ -786,18 +776,7 @@ function ClinicalHistory() {
         <button
           type="button"
           className="clinical-history-back"
-          onClick={() => {
-            if (
-              showAttentionForm &&
-              !window.confirm(
-                "Hay una atención en edición. ¿Desea salir sin guardar?",
-              )
-            ) {
-              return;
-            }
-
-            navigate("/clinical-history");
-          }}
+          onClick={() => navigate("/clinical-history")}
         >
           Volver a historias clínicas
         </button>
@@ -927,7 +906,7 @@ function ClinicalHistory() {
                 <h2>Atenciones clínicas</h2>
               </div>
 
-              {canCreateAttention && !showAttentionForm && (
+              {canCreateAttention && (
                 <button
                   type="button"
                   className="clinical-history-action-button"
@@ -942,16 +921,6 @@ function ClinicalHistory() {
               <div className="clinical-history-success" role="status">
                 {attentionSuccess}
               </div>
-            )}
-
-            {canCreateAttention && showAttentionForm && (
-              <ClinicalAttentionForm
-                key={paciente.id}
-                data={data}
-                patientDiagnoses={patientDiagnoses}
-                onCancel={handleCancelAttention}
-                onSuccess={handleAttentionSuccess}
-              />
             )}
 
             {/* HISTORIAL DE ATENCIONES */}

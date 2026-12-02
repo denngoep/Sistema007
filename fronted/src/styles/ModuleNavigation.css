@@ -120,12 +120,12 @@
 .module-navigation__menu {
   display: flex;
   flex-direction: column;
-  justify-content: space-evenly;
-  flex: 1;
+  justify-content: space-between;
+  flex: 1 1 auto;
 
-  gap: 12px;
+  gap: 8px;
   min-height: 0;
-  padding: 20px 11px;
+  padding: 14px 11px;
 
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -140,7 +140,7 @@
   .module-navigation__group-toggle[aria-expanded="true"]
 ) {
   justify-content: flex-start;
-  gap: 10px;
+  gap: 8px;
 }
 
 .module-navigation__menu::-webkit-scrollbar {
@@ -934,48 +934,5 @@ html[data-theme="dark"]
   .module-navigation__sublink,
   .module-navigation__logout {
     transition: none;
-  }
-}
-/* DISTRIBUCIÓN VERTICAL DEL MENÚ LATERAL */
-
-@media (min-width: 761px) {
-  .module-layout .module-navigation__menu {
-    display: flex;
-    flex: 1 1 0%;
-    flex-direction: column;
-    justify-content: space-between !important;
-    min-height: 0;
-    gap: 8px;
-    padding: 16px 11px;
-    overflow-y: auto;
-  }
-
-  .module-layout .module-navigation__menu > * {
-    flex-shrink: 0;
-  }
-
-  .module-layout
-    .module-navigation__menu:has(
-      .module-navigation__group-toggle[aria-expanded="true"]
-    ) {
-    justify-content: flex-start !important;
-    gap: 12px;
-  }
-}
-
-@media (min-width: 761px) {
-  /* El menú contraído conserva la misma distribución del menú expandido. */
-  .module-layout--collapsed .module-navigation__menu {
-    justify-content: space-between !important;
-    gap: 8px;
-    padding-block: 14px;
-  }
-}
-
-@media (min-width: 761px) and (max-height: 700px) {
-  .module-layout .module-navigation__menu {
-    justify-content: flex-start !important;
-    gap: 7px;
-    padding-block: 12px;
   }
 }

@@ -5,14 +5,16 @@
 .hero {
   --navy: #062b55;
   --turquoise: #00aebc;
+  --hero-header-height: 88px;
 
   position: relative;
   isolation: isolate;
 
   width: 100%;
-  height: calc(100vh - 88px);
-  min-height: 590px;
-  max-height: 720px;
+  height: auto;
+  min-height: calc(100vh - var(--hero-header-height));
+  min-height: calc(100svh - var(--hero-header-height));
+  max-height: none;
 
   display: flex;
   align-items: center;
@@ -313,8 +315,10 @@
 
 @media (max-width: 1000px) {
   .hero {
+    --hero-header-height: 68px;
     height: auto;
-    min-height: 620px;
+    min-height: calc(100vh - var(--hero-header-height));
+    min-height: calc(100svh - var(--hero-header-height));
     max-height: none;
 
     align-items: flex-start;
@@ -364,10 +368,6 @@
    ========================================= */
 
 @media (max-width: 750px) {
-  .hero {
-    min-height: 570px;
-  }
-
   .hero-content {
     padding: 36px 6% 220px;
   }
@@ -396,7 +396,8 @@
 @media (max-width: 520px) {
   .hero {
     height: auto;
-    min-height: 0;
+    min-height: calc(100vh - var(--hero-header-height));
+    min-height: calc(100svh - var(--hero-header-height));
     max-height: none;
 
     align-items: flex-start;
@@ -492,6 +493,12 @@
       rgba(255, 255, 255, 0.25) 40%,
       rgba(255, 255, 255, 0) 70%
     );
+  }
+}
+
+@media (max-width: 480px) {
+  .hero {
+    --hero-header-height: 64px;
   }
 }
 

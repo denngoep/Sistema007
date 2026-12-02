@@ -81,7 +81,7 @@
 
 .dashboard-panel-v2 .dp-profile-details {
   display: flex;
-  align-items: stretch;
+  align-items: center;
   flex-wrap: wrap;
   gap: 8px;
 
@@ -555,14 +555,14 @@ html[data-theme="dark"] .dashboard-panel-v2 .amber {
   }
 
   .dashboard-panel-v2 .dp-profile-details {
-    flex-direction: column;
+    flex-direction: row;
     gap: 8px;
     width: 100%;
   }
 
   .dashboard-panel-v2 .dp-profile-details > span {
-    width: 100%;
-    padding: 9px 11px;
+    width: auto;
+    padding: 3px 0;
   }
 
   .dashboard-panel-v2 .dp-module-card {

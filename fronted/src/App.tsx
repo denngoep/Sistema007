@@ -17,6 +17,7 @@ import EditPatient from "./pages/EditPatient";
 
 import ClinicalHistories from "./pages/ClinicalHistories";
 import ClinicalHistory from "./pages/ClinicalHistory";
+import ClinicalAttentionPage from "./pages/ClinicalAttentionPage";
 
 import Inventory from "./pages/Inventory";
 import InventoryReceiptManage from "./pages/InventoryReceiptManage";
@@ -166,6 +167,15 @@ function App() {
           element={
             <ProtectedRoute allowedRoles={CLINICAL_ROLES} supervisionFallback={<ModuleNavigation><SupervisorPreview title="Historia clínica" description="Vista de supervisión de la estructura clínica sin consultar historias, diagnósticos ni formulaciones reales." unavailableActions={["Buscar pacientes para atención", "Consultar historias clínicas", "Registrar atenciones"]} /></ModuleNavigation>}>
               <ModuleNavigation><ClinicalHistories /></ModuleNavigation>
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/clinical-history/patient/:patientId/attention/new"
+          element={
+            <ProtectedRoute allowedRoles={CLINICAL_ROLES} supervisionFallback={<ModuleNavigation><SupervisorPreview title="Historia clínica" description="Vista de supervisión de la estructura clínica sin consultar historias, diagnósticos ni formulaciones reales." unavailableActions={["Consultar historias clínicas", "Registrar atenciones", "Crear diagnósticos o formulaciones"]} /></ModuleNavigation>}>
+              <ModuleNavigation><ClinicalAttentionPage /></ModuleNavigation>
             </ProtectedRoute>
           }
         />

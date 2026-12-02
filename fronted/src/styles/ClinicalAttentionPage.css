@@ -1,0 +1,119 @@
+.clinical-attention-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s007-space-4, 16px);
+  width: 100%;
+  min-width: 0;
+  color: var(--s007-text, #17324d);
+}
+
+.clinical-attention-page__header,
+.clinical-attention-page__state {
+  border: 1px solid var(--s007-border, #dce6ef);
+  border-radius: var(--s007-radius, 8px);
+  background: var(--s007-surface, #ffffff);
+  box-shadow: 0 2px 8px rgba(6, 43, 85, 0.025);
+}
+
+.clinical-attention-page__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 18px;
+}
+
+.clinical-attention-page__header > div {
+  min-width: 0;
+}
+
+.clinical-attention-page__header span,
+.clinical-attention-page__state > span {
+  display: block;
+  color: var(--s007-accent, #008f9b);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.clinical-attention-page__header h1,
+.clinical-attention-page__state h1,
+.clinical-attention-page__state h2 {
+  margin: 4px 0 0;
+  color: var(--s007-heading, #062b55);
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.clinical-attention-page__header p,
+.clinical-attention-page__state p {
+  margin: 5px 0 0;
+  color: var(--s007-muted, #64788b);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.clinical-attention-page__back,
+.clinical-attention-page__state-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: var(--s007-control-height, 36px);
+  padding: 8px 12px;
+  border: 1px solid var(--s007-border, #dce6ef);
+  border-radius: var(--s007-radius, 8px);
+  background: var(--s007-surface, #ffffff);
+  color: var(--s007-heading, #062b55);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.clinical-attention-page__back:hover,
+.clinical-attention-page__state-actions button:hover {
+  border-color: var(--s007-accent, #008f9b);
+  color: var(--s007-accent, #008f9b);
+}
+
+.clinical-attention-page__state {
+  padding: 22px;
+}
+
+.clinical-attention-page__state-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.clinical-attention-page__error {
+  color: var(--s007-danger, #b42318) !important;
+}
+
+html[data-theme="dark"] .clinical-attention-page__header,
+html[data-theme="dark"] .clinical-attention-page__state {
+  border-color: var(--s007-border, #3d5870);
+  background: var(--s007-surface, #223b53);
+}
+
+html[data-theme="dark"] .clinical-attention-page__back,
+html[data-theme="dark"] .clinical-attention-page__state-actions button {
+  background: var(--s007-control, #29445e);
+  color: var(--s007-text, #f1f5f9);
+}
+
+@media (max-width: 680px) {
+  .clinical-attention-page__header {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 14px;
+  }
+
+  .clinical-attention-page__back {
+    width: 100%;
+  }
+}
