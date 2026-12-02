@@ -816,9 +816,9 @@ html[data-theme="dark"]
   }
 
   .module-navigation__menu {
-    justify-content: flex-start;
+    justify-content: space-between;
     padding: 12px 7px;
-    gap: 14px;
+    gap: 8px;
   }
 
   .module-navigation__link,
@@ -964,10 +964,9 @@ html[data-theme="dark"]
 }
 
 @media (min-width: 761px) {
-  /* El menú contraído conserva una barra de iconos desplazable incluso en
-     pantallas de poca altura; no distribuye opciones fuera del área visible. */
+  /* El menú contraído conserva la misma distribución del menú expandido. */
   .module-layout--collapsed .module-navigation__menu {
-    justify-content: flex-start !important;
+    justify-content: space-between !important;
     gap: 8px;
     padding-block: 14px;
   }
