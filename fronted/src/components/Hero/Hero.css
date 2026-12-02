@@ -396,11 +396,11 @@
 @media (max-width: 520px) {
   .hero {
     height: auto;
-    /* dvh sigue las barras dinámicas de Safari. No se usa lvh: fijaría
-       la portada al viewport máximo y volvería a crear espacio sobrante. */
+    /* dvh sigue las barras dinámicas y lvh reserva el viewport máximo para
+       que la siguiente sección permanezca fuera del área bajo Safari. */
     min-height: calc(100vh - var(--hero-header-height));
-    min-height: calc(100svh - var(--hero-header-height));
     min-height: calc(100dvh - var(--hero-header-height));
+    min-height: calc(100lvh - var(--hero-header-height));
     max-height: none;
 
     align-items: flex-start;
