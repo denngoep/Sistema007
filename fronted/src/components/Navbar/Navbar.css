@@ -1,4 +1,4 @@
-/* SISTEMA007 - NAVEGACION PRINCIPAL */
+/* SISTEMA007 - NAVEGACIÓN PRINCIPAL */
 
 .navbar {
   --navy: #082c56;
@@ -7,6 +7,7 @@
   width: 100%;
   min-height: 88px;
   padding: 0 5%;
+
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -37,6 +38,7 @@
   height: 52px;
   object-fit: contain;
   display: block;
+  flex-shrink: 0;
 }
 
 .navbar-brand-name {
@@ -51,7 +53,7 @@
   color: var(--turquoise);
 }
 
-/* MENU CENTRAL */
+/* MENÚ CENTRAL */
 
 .navbar .menu {
   display: flex;
@@ -147,7 +149,7 @@
   transform: translateY(0);
 }
 
-/* BOTON DE MENU MOVIL */
+/* BOTÓN DE MENÚ MÓVIL */
 
 .navbar-toggle {
   display: none;
@@ -198,36 +200,110 @@
 
 @media (max-width: 850px) {
   .navbar {
-    min-height: 76px;
-    padding: 12px 5%;
-    flex-wrap: wrap;
+    min-height: 68px;
+    padding: 10px 16px;
+    gap: 10px;
+
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .navbar-brand {
+    gap: 8px;
+    min-width: 0;
   }
 
   .navbar-logo {
-    width: 44px;
-    height: 44px;
+    width: 40px;
+    height: 40px;
   }
 
   .navbar-brand-name {
-    font-size: 23px;
+    font-size: 22px;
+  }
+
+  .navbar-actions {
+    gap: 8px;
+    align-items: center;
+    flex-shrink: 0;
+    margin-left: auto;
   }
 
   .navbar-toggle {
     display: inline-flex;
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
+    border-radius: 8px;
   }
+
+  .navbar-toggle svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  .navbar .btn-login {
+    min-height: 40px;
+    padding: 8px 13px;
+    gap: 6px;
+    font-size: 13px;
+    border-radius: 8px;
+    box-sizing: border-box;
+  }
+
+  /* SELECTOR DE TEMA */
+
+  .navbar-actions > button:not(.btn-login):not(.navbar-toggle) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    padding: 0;
+
+    background: #eef7fa;
+    color: var(--navy);
+    border: 1px solid #dcebf0;
+    border-radius: 8px;
+    box-sizing: border-box;
+    cursor: pointer;
+  }
+
+  .navbar-actions > button:not(.btn-login):not(.navbar-toggle) svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  /* MENÚ DESPLEGABLE */
 
   .navbar .menu {
     display: none;
-    order: 3;
-    flex-basis: 100%;
+
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+
     width: 100%;
+    padding: 12px 16px 16px;
+    box-sizing: border-box;
 
     flex-direction: column;
     align-items: stretch;
     gap: 5px;
 
-    padding: 12px 0 4px;
+    background: #ffffff;
     border-top: 1px solid #e5edf4;
+    border-bottom: 1px solid #e5edf4;
+
+    box-shadow: 0 10px 20px rgba(8, 44, 86, 0.08);
+
+    max-height: calc(100vh - 68px);
+    overflow-y: auto;
   }
 
   .navbar .menu.menu-open {
@@ -241,35 +317,149 @@
   }
 }
 
+/* CELULARES */
+
 @media (max-width: 480px) {
   .navbar {
-    gap: 8px;
+    min-height: 64px;
+    padding: 10px 12px;
+    gap: 6px;
   }
 
   .navbar-brand {
-    gap: 7px;
-  }
-
-  .navbar-logo {
-    width: 38px;
-    height: 38px;
-  }
-
-  .navbar-brand-name {
-    font-size: 19px;
-  }
-
-  .navbar .btn-login {
-    padding: 11px 12px;
-    font-size: 12px;
     gap: 5px;
   }
 
+  .navbar-logo {
+    width: 32px;
+    height: 32px;
+  }
+
+  .navbar-brand-name {
+    font-size: 18px;
+    letter-spacing: -0.8px;
+  }
+
+  .navbar-actions {
+    gap: 5px;
+  }
+
+  .navbar .btn-login {
+    min-height: 36px;
+    padding: 8px 9px;
+    font-size: 11px;
+    gap: 4px;
+    border-radius: 7px;
+  }
+
   .navbar .btn-login svg {
-    width: 15px;
-    height: 15px;
+    width: 13px;
+    height: 13px;
+  }
+
+  .navbar-toggle,
+  .navbar-actions > button:not(.btn-login):not(.navbar-toggle) {
+    width: 36px;
+    height: 36px;
+    min-width: 36px;
+  }
+
+  .navbar-toggle svg {
+    width: 20px;
+    height: 20px;
+  }
+
+  .navbar-actions > button:not(.btn-login):not(.navbar-toggle) svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .navbar .menu {
+    padding: 10px 12px 14px;
+    max-height: calc(100vh - 64px);
   }
 }
+
+/* CELULARES DE PANTALLA ESTRECHA */
+
+@media (max-width: 360px) {
+  .navbar {
+    padding: 10px 8px;
+    gap: 4px;
+  }
+
+  .navbar-brand-name {
+    font-size: 15px;
+  }
+
+  .navbar-logo {
+    width: 28px;
+    height: 28px;
+  }
+
+  .navbar-actions {
+    gap: 4px;
+  }
+
+  .navbar .btn-login {
+    font-size: 10px;
+    padding: 7px 8px;
+  }
+
+  .navbar .btn-login svg {
+    display: none;
+  }
+
+  .navbar-toggle,
+  .navbar-actions > button:not(.btn-login):not(.navbar-toggle) {
+    width: 34px;
+    height: 34px;
+    min-width: 34px;
+  }
+}
+
+/* MODO OSCURO */
+
+html[data-theme="dark"] .navbar {
+  background: #1e293b;
+  border-color: #334155;
+  box-shadow: none;
+}
+
+html[data-theme="dark"] .navbar-brand-name,
+html[data-theme="dark"] .navbar .menu-link {
+  color: #f1f5f9;
+}
+
+html[data-theme="dark"] .navbar .menu-link:hover,
+html[data-theme="dark"] .navbar .menu-link.active {
+  background: #253449;
+  color: #f1f5f9;
+}
+
+html[data-theme="dark"] .navbar-toggle {
+  background: #253449;
+  color: #f1f5f9;
+  border-color: #334155;
+}
+
+@media (max-width: 850px) {
+  html[data-theme="dark"] .navbar .menu {
+    background: #1e293b;
+    border-color: #334155;
+    box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2);
+  }
+
+  html[data-theme="dark"]
+    .navbar-actions
+    > button:not(.btn-login):not(.navbar-toggle) {
+    background: #253449;
+    color: #f1f5f9;
+    border-color: #334155;
+  }
+}
+
+/* ACCESIBILIDAD */
 
 @media (prefers-reduced-motion: reduce) {
   .navbar *,
@@ -278,8 +468,3 @@
     transition: none !important;
   }
 }
-
-html[data-theme="dark"] .navbar { background: #1e293b; border-color: #334155; box-shadow: none; }
-html[data-theme="dark"] .navbar-brand-name,html[data-theme="dark"] .navbar .menu-link { color: #f1f5f9; }
-html[data-theme="dark"] .navbar .menu-link:hover,html[data-theme="dark"] .navbar .menu-link.active { background: #253449; color: #f1f5f9; }
-html[data-theme="dark"] .navbar-toggle { background: #253449; color: #f1f5f9; border-color: #334155; }

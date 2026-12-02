@@ -30,7 +30,6 @@
 .hero-background-image {
   position: absolute;
   z-index: -3;
-
   inset: 0;
 
   width: 100%;
@@ -43,13 +42,12 @@
 }
 
 /* =========================================
-   CAPA PARA MEJORAR LECTURA DEL TEXTO
+   CAPA PARA MEJORAR LA LECTURA
    ========================================= */
 
 .hero-background-overlay {
   position: absolute;
   z-index: -2;
-
   inset: 0;
 
   background: linear-gradient(
@@ -65,7 +63,7 @@
 }
 
 /* =========================================
-   CONTENIDO
+   CONTENIDO PRINCIPAL
    ========================================= */
 
 .hero-content {
@@ -82,10 +80,6 @@
 
   transform: translateY(-35px);
 }
-
-/* =========================================
-   BLOQUE DE TEXTO
-   ========================================= */
 
 .hero-text {
   width: 760px;
@@ -111,7 +105,6 @@
   border-radius: 999px;
 
   background: rgba(255, 255, 255, 0.88);
-
   color: #405e77;
 
   font-size: 9px;
@@ -139,7 +132,7 @@
 }
 
 /* =========================================
-   TITULO PRINCIPAL
+   TÍTULO PRINCIPAL
    ========================================= */
 
 .hero-text h1 {
@@ -154,17 +147,9 @@
   font-weight: 800;
   line-height: 1.04;
   letter-spacing: -2.4px;
-}
 
-/* PRIMERA LINEA:
-   GESTION FARMACEUTICA */
-
-.hero-text h1 {
   white-space: nowrap;
 }
-
-/* SEGUNDA LINEA:
-   INTELIGENTE Y SEGURA */
 
 .hero-text h1 span {
   display: block;
@@ -177,7 +162,7 @@
 }
 
 /* =========================================
-   DESCRIPCION
+   DESCRIPCIÓN
    ========================================= */
 
 .hero-text p {
@@ -194,7 +179,7 @@
 }
 
 /* =========================================
-   BOTON CONOCER MAS
+   BOTÓN CONOCER MÁS
    ========================================= */
 
 .hero-more-button {
@@ -211,7 +196,6 @@
   border-radius: 10px;
 
   background: rgba(255, 255, 255, 0.9);
-
   color: var(--navy);
 
   font-family: inherit;
@@ -240,6 +224,11 @@
 
 .hero-more-button:active {
   transform: translateY(0);
+}
+
+.hero-more-button:focus-visible {
+  outline: 2px solid var(--turquoise);
+  outline-offset: 3px;
 }
 
 /* =========================================
@@ -291,7 +280,7 @@
 }
 
 /* =========================================
-   PORTATILES
+   PORTÁTILES
    ========================================= */
 
 @media (max-width: 1250px) {
@@ -325,14 +314,15 @@
 @media (max-width: 1000px) {
   .hero {
     height: auto;
-    min-height: 650px;
+    min-height: 620px;
     max-height: none;
 
     align-items: flex-start;
   }
 
   .hero-content {
-    padding: 65px 7% 260px;
+    padding: 44px 7% 250px;
+    transform: none;
   }
 
   .hero-text {
@@ -341,7 +331,12 @@
   }
 
   .hero-text h1 {
-    font-size: clamp(39px, 5.5vw, 52px);
+    font-size: clamp(36px, 5.5vw, 52px);
+    white-space: normal;
+  }
+
+  .hero-text h1 span {
+    white-space: normal;
   }
 
   .hero-background-image {
@@ -365,32 +360,30 @@
 }
 
 /* =========================================
-   TABLETAS PEQUENAS
+   TABLETAS PEQUEÑAS
    ========================================= */
 
 @media (max-width: 750px) {
   .hero {
-    min-height: 630px;
+    min-height: 570px;
   }
 
   .hero-content {
-    padding: 55px 6% 230px;
+    padding: 36px 6% 220px;
+  }
+
+  .hero-text {
+    max-width: 100%;
   }
 
   .hero-text h1 {
-    white-space: normal;
-
-    font-size: clamp(36px, 7vw, 48px);
-  }
-
-  .hero-text h1 span {
-    white-space: normal;
+    font-size: clamp(32px, 6.5vw, 44px);
+    letter-spacing: -1.5px;
   }
 
   .hero-text p {
     max-width: 480px;
-
-    margin-top: 20px;
+    margin-top: 18px;
 
     font-size: 14px;
   }
@@ -402,20 +395,36 @@
 
 @media (max-width: 520px) {
   .hero {
-    min-height: 610px;
+    height: auto;
+    min-height: 0;
+    max-height: none;
+
+    align-items: flex-start;
   }
 
   .hero-content {
-    padding: 42px 22px 215px;
+    width: 100%;
+    padding: 30px 20px 210px;
+
+    transform: none;
+  }
+
+  .hero-text {
+    width: 100%;
+    max-width: 100%;
   }
 
   .hero-label {
-    margin-bottom: 18px;
+    max-width: 100%;
 
+    margin-bottom: 16px;
     padding: 5px 10px 5px 6px;
 
-    font-size: 7.5px;
-    letter-spacing: 0.7px;
+    box-sizing: border-box;
+
+    font-size: 8px;
+    letter-spacing: 0.6px;
+    line-height: 1.4;
   }
 
   .hero-label-icon {
@@ -424,28 +433,160 @@
   }
 
   .hero-text h1 {
-    font-size: clamp(34px, 10vw, 44px);
-    line-height: 1.05;
-    letter-spacing: -1.7px;
+    width: 100%;
+    max-width: 100%;
+
+    font-size: clamp(28px, 8vw, 38px);
+    line-height: 1.12;
+    letter-spacing: -1.2px;
+
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+
+  .hero-text h1 span {
+    margin-top: 2px;
+    white-space: normal;
   }
 
   .hero-text p {
-    margin: 18px 0 23px;
+    width: 100%;
+    max-width: 100%;
 
-    font-size: 13px;
+    margin: 16px 0 20px;
+
+    font-size: 14px;
     line-height: 1.6;
   }
 
   .hero-more-button {
-    min-height: 43px;
+    min-height: 44px;
 
     padding: 10px 16px;
 
     font-size: 12px;
+    border-radius: 9px;
   }
 
   .hero-background-image {
-    object-position: 57% bottom;
+    top: auto;
+    bottom: 0;
+
+    width: 100%;
+    height: 250px;
+
+    object-fit: cover;
+    object-position: 62% center;
+  }
+
+  .hero-background-overlay {
+    top: auto;
+    bottom: 0;
+
+    height: 250px;
+
+    background: linear-gradient(
+      180deg,
+      #ffffff 0%,
+      rgba(255, 255, 255, 0.88) 15%,
+      rgba(255, 255, 255, 0.25) 40%,
+      rgba(255, 255, 255, 0) 70%
+    );
+  }
+}
+
+/* =========================================
+   CELULARES ESTRECHOS
+   ========================================= */
+
+@media (max-width: 360px) {
+  .hero-content {
+    padding: 26px 16px 180px;
+  }
+
+  .hero-text h1 {
+    font-size: 27px;
+    letter-spacing: -1px;
+  }
+
+  .hero-text p {
+    font-size: 13px;
+  }
+
+  .hero-label {
+    font-size: 7.5px;
+  }
+
+  .hero-background-image,
+  .hero-background-overlay {
+    height: 220px;
+  }
+}
+
+/* =========================================
+   MODO OSCURO
+   ========================================= */
+
+html[data-theme="dark"] .hero {
+  background: #172b40;
+}
+
+html[data-theme="dark"] .hero-background-overlay {
+  background: linear-gradient(
+    90deg,
+    rgba(23, 43, 64, 0.97) 0%,
+    rgba(23, 43, 64, 0.91) 33%,
+    rgba(23, 43, 64, 0.67) 54%,
+    rgba(23, 43, 64, 0.22) 75%,
+    rgba(23, 43, 64, 0.08) 100%
+  );
+}
+
+html[data-theme="dark"] :is(.hero-text h1, .hero-text h1 span) {
+  color: #f1f5f9;
+}
+
+html[data-theme="dark"] :is(.hero-text p, .hero-scroll-indicator) {
+  color: #d2e0ea;
+}
+
+html[data-theme="dark"] :is(.hero-label, .hero-more-button) {
+  background: #223b53;
+  color: #f1f5f9;
+  border-color: #3d5870;
+}
+
+html[data-theme="dark"] .hero-more-button:hover {
+  background: #2c4862;
+  border-color: #00aebc;
+}
+
+/* MODO OSCURO EN TABLETAS */
+
+@media (max-width: 1000px) {
+  html[data-theme="dark"] .hero-background-overlay {
+    background: linear-gradient(
+      180deg,
+      rgba(23, 43, 64, 0.98) 0%,
+      rgba(23, 43, 64, 0.94) 34%,
+      rgba(23, 43, 64, 0.72) 53%,
+      rgba(23, 43, 64, 0.25) 75%,
+      rgba(23, 43, 64, 0.08) 100%
+    );
+  }
+}
+
+/* MODO OSCURO EN CELULARES */
+
+@media (max-width: 520px) {
+  html[data-theme="dark"] .hero-background-overlay {
+    background: linear-gradient(
+      180deg,
+      #172b40 0%,
+      rgba(23, 43, 64, 0.88) 15%,
+      rgba(23, 43, 64, 0.3) 40%,
+      rgba(23, 43, 64, 0.08) 70%
+    );
   }
 }
 
@@ -460,9 +601,3 @@
     transition: none !important;
   }
 }
-
-html[data-theme="dark"] .hero { background: #172b40; }
-html[data-theme="dark"] .hero-background-overlay { background: linear-gradient(90deg,rgba(23,43,64,.97) 0%,rgba(23,43,64,.91) 33%,rgba(23,43,64,.67) 54%,rgba(23,43,64,.22) 75%,rgba(23,43,64,.08) 100%); }
-html[data-theme="dark"] :is(.hero-text h1,.hero-text h1 span) { color: #f1f5f9; }
-html[data-theme="dark"] :is(.hero-text p,.hero-scroll-indicator) { color: #d2e0ea; }
-html[data-theme="dark"] :is(.hero-label,.hero-more-button) { background: #223b53; color: #f1f5f9; border-color: #3d5870; }
