@@ -408,7 +408,7 @@
 
   .hero-content {
     width: 100%;
-    padding: clamp(24px, 4svh, 32px) 20px 0;
+    padding: clamp(22px, 4dvh, 30px) 20px 0;
 
     transform: none;
   }
@@ -473,17 +473,27 @@
   }
 
   .hero-background-image {
+    top: auto;
+    bottom: 0;
+
+    height: clamp(250px, 46dvh, 370px);
+
     object-fit: cover;
-    object-position: 62% bottom;
+    object-position: 62% center;
   }
 
   .hero-background-overlay {
+    top: auto;
+    bottom: 0;
+
+    height: clamp(250px, 46dvh, 370px);
+
     background: linear-gradient(
       180deg,
       rgba(255, 255, 255, 0.98) 0%,
-      rgba(255, 255, 255, 0.93) 30%,
-      rgba(255, 255, 255, 0.62) 50%,
-      rgba(255, 255, 255, 0.12) 75%,
+      rgba(255, 255, 255, 0.84) 18%,
+      rgba(255, 255, 255, 0.36) 45%,
+      rgba(255, 255, 255, 0.06) 75%,
       rgba(255, 255, 255, 0) 100%
     );
   }
@@ -491,7 +501,7 @@
 
 @media (max-width: 480px) {
   .hero {
-    --hero-header-height: 64px;
+    --hero-header-height: 62px;
   }
 }
 
@@ -515,6 +525,11 @@
 
   .hero-label {
     font-size: 7.5px;
+  }
+
+  .hero-background-image,
+  .hero-background-overlay {
+    height: clamp(220px, 45dvh, 300px);
   }
 
 }
@@ -579,9 +594,9 @@ html[data-theme="dark"] .hero-more-button:hover {
     background: linear-gradient(
       180deg,
       rgba(23, 43, 64, 0.98) 0%,
-      rgba(23, 43, 64, 0.92) 30%,
-      rgba(23, 43, 64, 0.66) 50%,
-      rgba(23, 43, 64, 0.2) 75%,
+      rgba(23, 43, 64, 0.84) 18%,
+      rgba(23, 43, 64, 0.42) 45%,
+      rgba(23, 43, 64, 0.1) 75%,
       rgba(23, 43, 64, 0.06) 100%
     );
   }

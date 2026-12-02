@@ -156,20 +156,30 @@
 
 @media (max-width: 500px) {
   .footer {
-    padding: 28px 22px 18px;
+    padding: 22px 18px 14px;
+  }
+
+  .footer-content {
+    gap: 16px;
+    margin-bottom: 16px;
   }
 
   .footer-logo {
-    width: 42px;
-    height: 42px;
+    width: 38px;
+    height: 38px;
   }
 
   .footer-brand-name {
-    font-size: 18px;
+    font-size: 17px;
   }
 
   .footer-links {
     width: 100%;
+    gap: 10px 16px;
+  }
+
+  .footer-bottom {
+    padding-top: 12px;
   }
 }
 

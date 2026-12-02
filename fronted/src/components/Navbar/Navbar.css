@@ -321,8 +321,8 @@
 
 @media (max-width: 480px) {
   .navbar {
-    min-height: 64px;
-    padding: 10px 12px;
+    min-height: 62px;
+    padding: 8px 12px;
     gap: 6px;
   }
 
@@ -375,8 +375,14 @@
   }
 
   .navbar .menu {
-    padding: 10px 12px 14px;
-    max-height: calc(100vh - 64px);
+    padding: 8px 12px 12px;
+    max-height: calc(100dvh - 62px);
+  }
+
+  .navbar .menu-link {
+    min-height: 38px;
+    padding: 10px 12px;
+    font-size: 12px;
   }
 }
 
