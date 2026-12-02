@@ -57,6 +57,9 @@
 
 .module-layout--collapsed .module-navigation {
   width: var(--nav-collapsed);
+  min-width: var(--nav-collapsed);
+  visibility: visible;
+  opacity: 1;
 }
 
 /* IDENTIDAD INSTITUCIONAL */
@@ -341,6 +344,12 @@
 
 .module-layout--collapsed .module-navigation__menu {
   padding-inline: 8px;
+}
+
+.module-layout--collapsed .module-navigation__icon {
+  display: grid;
+  visibility: visible;
+  opacity: 1;
 }
 
 .module-layout--collapsed .module-navigation__logout {
@@ -951,5 +960,15 @@ html[data-theme="dark"]
     ) {
     justify-content: flex-start !important;
     gap: 12px;
+  }
+}
+
+@media (min-width: 761px) {
+  /* El menú contraído conserva una barra de iconos desplazable incluso en
+     pantallas de poca altura; no distribuye opciones fuera del área visible. */
+  .module-layout--collapsed .module-navigation__menu {
+    justify-content: flex-start !important;
+    gap: 8px;
+    padding-block: 14px;
   }
 }

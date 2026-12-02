@@ -9,6 +9,10 @@ import InventoryAdjustments from "./InventoryAdjustments";
 import InventoryExpirations from "./InventoryExpirations";
 import InventoryWarehouses from "./InventoryWarehouses";
 import { useFunctionalTestAccess } from "../components/functional-test-access";
+import {
+  readSessionAccessUser,
+  sessionEffectiveRoles,
+} from "../utils/session-access";
 
 import {
   createInventoryProduct,
@@ -406,49 +410,36 @@ const MODULES_BY_ROLE: Record<InventoryUserRole, ReadonlySet<string>> = {
   ]),
 };
 
-function getInventoryUserRole(): InventoryUserRole | null {
-  try {
-    const savedUser = localStorage.getItem("user");
-
-    if (!savedUser) return null;
-
-    const role: unknown = JSON.parse(savedUser)?.rol;
-
-    if (
+function getInventoryUserRoles(): InventoryUserRole[] {
+  return sessionEffectiveRoles(readSessionAccessUser()).filter(
+    (role): role is InventoryUserRole =>
       role === "ADMINISTRADOR" ||
       role === "REGENTE_FARMACIA" ||
       role === "AUXILIAR_FARMACIA" ||
-      role === "QUIMICO_FARMACEUTICO"
-    ) {
-      return role;
-    }
-  } catch {
-    return null;
-  }
-
-  return null;
+      role === "QUIMICO_FARMACEUTICO",
+  );
 }
 
 function Inventory() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const userRole = getInventoryUserRole();
+  const userRoles = getInventoryUserRoles();
   const functionalTestAccess = useFunctionalTestAccess();
 
   const canManageInventory =
     functionalTestAccess ||
-    (userRole !== null && MANAGEMENT_ROLES.includes(userRole));
+    userRoles.some((role) => MANAGEMENT_ROLES.includes(role));
 
   const canManageWarehouses =
     functionalTestAccess ||
-    userRole === "ADMINISTRADOR" ||
-    (userRole !== null && MANAGEMENT_ROLES.includes(userRole));
+    userRoles.includes("ADMINISTRADOR") ||
+    userRoles.some((role) => MANAGEMENT_ROLES.includes(role));
 
   const allowedModules = functionalTestAccess
     ? new Set(inventoryModules.map((module) => module.id))
-    : userRole
-      ? MODULES_BY_ROLE[userRole]
-      : new Set<string>();
+    : new Set(
+        userRoles.flatMap((role) => [...MODULES_BY_ROLE[role]]),
+      );
 
   const visibleModules = inventoryModules.filter((module) =>
     allowedModules.has(module.id),
@@ -461,7 +452,7 @@ function Inventory() {
   const sectionAllowed =
     requestedSection === "home" ||
     (requestedSection === "entry" &&
-      (canManageInventory || userRole === "ADMINISTRADOR")) ||
+      canManageInventory) ||
     (requestedSection !== "entry" && allowedModules.has(requestedSection));
 
   const section = sectionAllowed ? requestedSection : "home";
@@ -2067,7 +2058,7 @@ function Inventory() {
 
       {/* RECEPCIÓN DE PRODUCTOS */}
 
-      {(canManageInventory || userRole === "ADMINISTRADOR") &&
+      {canManageInventory &&
         section === "entry" && (
           <section className="inventory-content inventory-entry-content">
             <div className="inventory-toolbar inventory-entry-toolbar">

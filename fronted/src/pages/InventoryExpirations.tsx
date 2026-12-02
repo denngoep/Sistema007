@@ -13,6 +13,7 @@ import {
 
 import "../styles/InventoryExpirations.css";
 import { useFunctionalTestAccess } from "../components/functional-test-access";
+import { hasSessionRole, readSessionAccessUser } from "../utils/session-access";
 
 type ExpirationFilter =
   | "TODOS"
@@ -54,32 +55,6 @@ const MANAGEMENT_ROLES: InventoryRole[] = [
   "REGENTE_FARMACIA",
   "QUIMICO_FARMACEUTICO",
 ];
-
-const getCurrentRole = (): string => {
-  try {
-    const storedUser = localStorage.getItem("user");
-
-    if (!storedUser) return "";
-
-    const user = JSON.parse(storedUser) as {
-      rol?: string | { nombre?: string; codigo?: string };
-    };
-
-    if (typeof user.rol === "string") {
-      return user.rol.trim().toUpperCase();
-    }
-
-    if (user.rol && typeof user.rol === "object") {
-      return String(user.rol.codigo ?? user.rol.nombre ?? "")
-        .trim()
-        .toUpperCase();
-    }
-
-    return "";
-  } catch {
-    return "";
-  }
-};
 
 const formatDate = (value: string) => {
   const parts = value.slice(0, 10).split("-");
@@ -175,12 +150,12 @@ function InventoryExpirations({
 }: {
   onSuccess?: () => void | Promise<void>;
 }) {
-  const currentRole = getCurrentRole();
+  const sessionUser = readSessionAccessUser();
   const functionalTestAccess = useFunctionalTestAccess();
 
   const canManageExpirations =
     functionalTestAccess ||
-    MANAGEMENT_ROLES.some((role) => role === currentRole);
+    hasSessionRole(sessionUser, MANAGEMENT_ROLES);
 
   const [productos, setProductos] = useState<InventoryProduct[]>([]);
 

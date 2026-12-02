@@ -17,6 +17,7 @@ import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import type { UserRole } from "../services/users.service";
 import { subscribeUserPermissions } from "../services/users.service";
 import { isAdminSupervisionEnabled } from "./admin-supervision";
+import { hasSessionRole, sessionEffectiveRoles } from "../utils/session-access";
 import ThemeToggle from "./ThemeToggle";
 
 import "../styles/ModuleNavigation.css";
@@ -24,6 +25,7 @@ import "../styles/ModuleNavigation.css";
 type SessionUser = {
   nombre?: string;
   rol?: UserRole;
+  roles?: UserRole[] | { rol: UserRole }[];
 };
 
 type NavigationItem = {
@@ -256,10 +258,13 @@ export default function ModuleNavigation({
   })();
 
   const role = user.rol;
+  const effectiveRoles = sessionEffectiveRoles(user);
+  const hasRole = (allowedRoles: readonly UserRole[]) =>
+    hasSessionRole(user, allowedRoles);
 
   const functionalTestAccess = permissions.functionalTestAccess;
 
-  const isAdministrator = role === "ADMINISTRADOR";
+  const isAdministrator = hasRole(["ADMINISTRADOR"]);
 
   const supervision = !functionalTestAccess && isAdminSupervisionEnabled(user);
 
@@ -305,7 +310,7 @@ export default function ModuleNavigation({
       id: "patients",
       label: "Pacientes",
       icon: Users,
-      show: Boolean(role),
+      show: effectiveRoles.length > 0,
 
       items: [
         {
@@ -320,7 +325,7 @@ export default function ModuleNavigation({
           show:
             functionalTestAccess ||
             isAdministrator ||
-            role === "RECEPCION_ADMISIONES",
+            hasRole(["RECEPCION_ADMISIONES"]),
         },
       ],
     },
@@ -333,7 +338,7 @@ export default function ModuleNavigation({
       show:
         functionalTestAccess ||
         supervision ||
-        Boolean(role && clinical.includes(role)),
+        hasRole(clinical),
 
       items: [
         {
@@ -349,7 +354,7 @@ export default function ModuleNavigation({
       label: "Inventario",
       icon: Package,
 
-      show: functionalTestAccess || Boolean(role && inventory.includes(role)),
+      show: functionalTestAccess || hasRole(inventory),
 
       items: [
         {
@@ -366,7 +371,7 @@ export default function ModuleNavigation({
             functionalTestAccess ||
             supervision ||
             isAdministrator ||
-            Boolean(role && inventoryManagement.includes(role)),
+            hasRole(inventoryManagement),
         },
 
         {
@@ -383,7 +388,7 @@ export default function ModuleNavigation({
             functionalTestAccess ||
             supervision ||
             isAdministrator ||
-            Boolean(role && pharmacy.includes(role)),
+            hasRole(pharmacy),
         },
 
         {
@@ -394,7 +399,7 @@ export default function ModuleNavigation({
             functionalTestAccess ||
             supervision ||
             isAdministrator ||
-            Boolean(role && inventoryManagement.includes(role)),
+            hasRole(inventoryManagement),
         },
 
         {
@@ -416,7 +421,7 @@ export default function ModuleNavigation({
           show:
             functionalTestAccess ||
             isAdministrator ||
-            Boolean(role && inventoryManagement.includes(role)),
+            hasRole(inventoryManagement),
         },
 
         {
@@ -442,7 +447,7 @@ export default function ModuleNavigation({
         functionalTestAccess ||
         supervision ||
         isAdministrator ||
-        Boolean(role && pharmacy.includes(role)),
+        hasRole(pharmacy),
 
       items: [
         {
@@ -458,7 +463,7 @@ export default function ModuleNavigation({
       label: "Reportes",
       icon: FileText,
 
-      show: Boolean(role && inventory.includes(role)),
+      show: hasRole(inventory),
 
       items: [
         {

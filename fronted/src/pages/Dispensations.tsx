@@ -33,6 +33,7 @@ import type {
 
 import { getInventoryWarehouses } from "../services/inventory.service";
 import type { InventoryWarehouseOption } from "../services/inventory.service";
+import { hasSessionRole, readSessionAccessUser } from "../utils/session-access";
 
 import "../styles/Inventory.css";
 import "../styles/DispensationDocuments.css";
@@ -424,21 +425,20 @@ function DispensationModal({
 function Dispensations() {
   const navigate = useNavigate();
 
-  const isAdministrator = (() => {
-    try {
-      return (
-        JSON.parse(localStorage.getItem("user") || "{}").rol === "ADMINISTRADOR"
-      );
-    } catch {
-      return false;
-    }
-  })();
+  const sessionUser = readSessionAccessUser();
+  const isReadOnlyAdministrator =
+    hasSessionRole(sessionUser, ["ADMINISTRADOR"]) &&
+    !hasSessionRole(sessionUser, [
+      "REGENTE_FARMACIA",
+      "QUIMICO_FARMACEUTICO",
+      "AUXILIAR_FARMACIA",
+    ]);
 
   const [section, setSection] = useState<DispensationSection>(
-    isAdministrator ? "history" : "operation",
+    isReadOnlyAdministrator ? "history" : "operation",
   );
 
-  const activeSection = isAdministrator ? "history" : section;
+  const activeSection = isReadOnlyAdministrator ? "history" : section;
 
   const [numeroDocumento, setNumeroDocumento] = useState("");
   const [loading, setLoading] = useState(false);
@@ -451,7 +451,7 @@ function Dispensations() {
   const [bodegas, setBodegas] = useState<InventoryWarehouseOption[]>([]);
 
   const [errorBodegas, setErrorBodegas] = useState("");
-  const [cargandoBodegas, setCargandoBodegas] = useState(!isAdministrator);
+  const [cargandoBodegas, setCargandoBodegas] = useState(!isReadOnlyAdministrator);
 
   const [seleccion, setSeleccion] = useState<SelectedMedication | null>(null);
 
@@ -484,7 +484,7 @@ function Dispensations() {
   >(null);
 
   const [recuperandoEntrega, setRecuperandoEntrega] = useState(
-    () => !isAdministrator && pendingDispensation() !== null,
+    () => !isReadOnlyAdministrator && pendingDispensation() !== null,
   );
 
   const [recoveryMessage, setRecoveryMessage] = useState("");
@@ -494,7 +494,7 @@ function Dispensations() {
   const ocupado = loading || validando || confirmando || generandoComprobante;
 
   useEffect(() => {
-    if (isAdministrator) return;
+    if (isReadOnlyAdministrator) return;
 
     let activo = true;
 
@@ -525,7 +525,7 @@ function Dispensations() {
     return () => {
       activo = false;
     };
-  }, [isAdministrator]);
+  }, [isReadOnlyAdministrator]);
 
   function limpiarValidacion() {
     setValidacion(null);
@@ -562,7 +562,7 @@ function Dispensations() {
   function cambiarSeccion(next: DispensationSection) {
     if (ocupado) return;
 
-    if (isAdministrator && next === "operation") return;
+    if (isReadOnlyAdministrator && next === "operation") return;
 
     if (!recuperandoEntrega) {
       limpiarSeleccion();
@@ -587,7 +587,7 @@ function Dispensations() {
   async function buscarPaciente(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
-    if (isAdministrator || recuperandoEntrega || ocupado) {
+    if (isReadOnlyAdministrator || recuperandoEntrega || ocupado) {
       return;
     }
 
@@ -623,7 +623,7 @@ function Dispensations() {
     medicamento: DispensationMedication,
   ) {
     if (
-      isAdministrator ||
+      isReadOnlyAdministrator ||
       ocupado ||
       recuperandoEntrega ||
       !resultado ||
@@ -649,7 +649,7 @@ function Dispensations() {
     event.preventDefault();
 
     if (
-      isAdministrator ||
+      isReadOnlyAdministrator ||
       recuperandoEntrega ||
       !resultado ||
       !seleccion ||
@@ -734,7 +734,7 @@ function Dispensations() {
 
   async function confirmarDispensacion() {
     if (
-      isAdministrator ||
+      isReadOnlyAdministrator ||
       recuperandoEntrega ||
       !resultado ||
       !seleccion ||
@@ -834,7 +834,7 @@ function Dispensations() {
   }
 
   async function generarComprobante() {
-    if (isAdministrator || !dispensacionConfirmada || ocupado || comprobante) {
+    if (isReadOnlyAdministrator || !dispensacionConfirmada || ocupado || comprobante) {
       return;
     }
 
@@ -864,7 +864,7 @@ function Dispensations() {
   }
 
   async function recuperarEntregaPendiente() {
-    if (isAdministrator || ocupado || registroEnProceso.current) {
+    if (isReadOnlyAdministrator || ocupado || registroEnProceso.current) {
       return;
     }
 
@@ -950,7 +950,7 @@ function Dispensations() {
         </button>
       </header>
 
-      {!isAdministrator && (
+      {!isReadOnlyAdministrator && (
         <div
           style={{
             display: "flex",
@@ -992,7 +992,7 @@ function Dispensations() {
         </div>
       )}
 
-      {isAdministrator && (
+      {isReadOnlyAdministrator && (
         <div
           className="inventory-message"
           role="status"
@@ -1010,7 +1010,7 @@ function Dispensations() {
         </div>
       )}
 
-      {!isAdministrator && recuperandoEntrega && (
+      {!isReadOnlyAdministrator && recuperandoEntrega && (
         <div style={noticeStyle} role="status">
           <strong>Entrega pendiente de recuperación</strong>
 
@@ -1035,11 +1035,11 @@ function Dispensations() {
       {activeSection === "history" && (
         <DispensationDocuments
           confirmedId={dispensacionConfirmada?.id}
-          readOnly={isAdministrator}
+          readOnly={isReadOnlyAdministrator}
         />
       )}
 
-      {!isAdministrator && activeSection === "operation" && (
+      {!isReadOnlyAdministrator && activeSection === "operation" && (
         <section className="inventory-content">
           <div className="inventory-toolbar">
             <div>
@@ -1419,7 +1419,7 @@ function Dispensations() {
         </section>
       )}
 
-      {!isAdministrator &&
+      {!isReadOnlyAdministrator &&
         modalAbierto &&
         (seleccion || dispensacionConfirmada) && (
           <DispensationModal

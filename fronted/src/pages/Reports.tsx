@@ -9,10 +9,11 @@ import type { DispensationReportFilters, DispensationReportRow } from "../servic
 import { downloadInventoryReport, getInventoryReport, getReportWarehouses } from "../services/reports.service";
 import type { InventoryReportFilters, WarehouseOption } from "../services/reports.service";
 import type { UserRole } from "../services/users.service";
+import { hasSessionRole } from "../utils/session-access";
 import "../styles/Reports.css";
 
 type ReportTab = "dispensations" | "movements" | "stock";
-type SessionUser = { rol?: UserRole };
+type SessionUser = { rol?: UserRole; roles?: UserRole[] | { rol: UserRole }[] };
 const PHARMACY_ROLES: UserRole[] = ["REGENTE_FARMACIA", "QUIMICO_FARMACEUTICO", "AUXILIAR_FARMACIA"];
 const movementLabels: Record<string, string> = { INGRESO: "Ingreso", TRASLADO: "Traslado", AJUSTE_ENTRADA: "Ajuste de entrada", AJUSTE_SALIDA: "Ajuste de salida", DISPENSACION: "Dispensación", DEVOLUCION_PROVEEDOR: "Devolución a proveedor" };
 const supportLabels: Record<string, string> = { PENDIENTE: "Soporte pendiente", REGISTRADO: "Soporte registrado", LEGADO_POR_VERIFICAR: "Registro histórico por verificar" };
@@ -32,7 +33,7 @@ function text(value: unknown) { return value === null || value === undefined || 
 
 export default function Reports() {
   const [user] = useState<SessionUser>(() => { try { return JSON.parse(localStorage.getItem("user") || "{}"); } catch { return {}; } });
-  const canDispensation = Boolean(user.rol && PHARMACY_ROLES.includes(user.rol));
+  const canDispensation = hasSessionRole(user, PHARMACY_ROLES);
   const [tab, setTab] = useState<ReportTab>(canDispensation ? "dispensations" : "movements");
   const [warehouses, setWarehouses] = useState<WarehouseOption[]>([]);
   const [dispSites, setDispSites] = useState<Array<{ id: number; codigo: string; nombre: string }>>([]);

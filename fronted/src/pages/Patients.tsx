@@ -4,9 +4,9 @@ import { Search, Eraser, ArrowLeft, UserPlus } from "lucide-react";
 
 import { searchPatients } from "../services/patients.service";
 import type { Patient } from "../services/patients.service";
-import type { UserRole } from "../services/users.service";
 
 import { useFunctionalTestAccess } from "../components/functional-test-access";
+import { hasSessionRole, readSessionAccessUser } from "../utils/session-access";
 
 import "../styles/Patients.css";
 
@@ -64,21 +64,7 @@ function Patients() {
 
   // USUARIO AUTENTICADO
 
-  const userRole = useMemo(() => {
-    try {
-      const storedUser = localStorage.getItem("user");
-
-      if (!storedUser) return null;
-
-      const user = JSON.parse(storedUser) as {
-        rol?: UserRole;
-      };
-
-      return user.rol ?? null;
-    } catch {
-      return null;
-    }
-  }, []);
+  const sessionUser = useMemo(() => readSessionAccessUser(), []);
 
   const functionalTestAccess = useFunctionalTestAccess();
 
@@ -86,16 +72,13 @@ function Patients() {
 
   const canManagePatients =
     functionalTestAccess ||
-    userRole === "ADMINISTRADOR" ||
-    userRole === "RECEPCION_ADMISIONES";
+    hasSessionRole(sessionUser, ["ADMINISTRADOR", "RECEPCION_ADMISIONES"]);
 
   // PERMISOS DE CONSULTA CLÍNICA
 
   const canViewClinicalHistory =
     functionalTestAccess ||
-    userRole === "ADMINISTRADOR" ||
-    userRole === "MEDICO" ||
-    userRole === "ENFERMERO";
+    hasSessionRole(sessionUser, ["ADMINISTRADOR", "MEDICO", "ENFERMERO"]);
 
   // CONSULTA BAJO DEMANDA
 

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { CSSProperties, FormEvent } from "react";
 import { useFunctionalTestAccess } from "../components/functional-test-access";
+import { hasSessionRole, readSessionAccessUser } from "../utils/session-access";
 import "../styles/InventoryTransfers.css";
 
 import {
@@ -67,45 +68,6 @@ const localToday = () => {
   return `${part("year")}-${part("month")}-${part("day")}`;
 };
 
-const getCurrentRole = (): string => {
-  try {
-    const storedUser = localStorage.getItem("user");
-
-    if (!storedUser) return "";
-
-    const user: unknown = JSON.parse(storedUser);
-
-    if (!user || typeof user !== "object" || !("rol" in user)) {
-      return "";
-    }
-
-    if (typeof user.rol === "string") {
-      return user.rol.trim().toUpperCase();
-    }
-
-    if (
-      user.rol &&
-      typeof user.rol === "object" &&
-      ("codigo" in user.rol || "nombre" in user.rol)
-    ) {
-      const roleValue =
-        "codigo" in user.rol
-          ? user.rol.codigo
-          : "nombre" in user.rol
-            ? user.rol.nombre
-            : "";
-
-      return typeof roleValue === "string"
-        ? roleValue.trim().toUpperCase()
-        : "";
-    }
-
-    return "";
-  } catch {
-    return "";
-  }
-};
-
 const isOrdinaryWarehouse = (warehouse: InventoryWarehouseOption) =>
   warehouse.tipo !== "NO_CONFORMES" && warehouse.permiteDispensacion;
 
@@ -157,16 +119,15 @@ export default function InventoryTransfers({ onSuccess }: Props) {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  const role = getCurrentRole();
+  const sessionUser = readSessionAccessUser();
   const functionalTestAccess = useFunctionalTestAccess();
 
-  const canTransferNormal = functionalTestAccess || NORMAL_TRANSFER_ROLES.some(
-    (allowedRole) => allowedRole === role,
-  );
+  const canTransferNormal =
+    functionalTestAccess || hasSessionRole(sessionUser, NORMAL_TRANSFER_ROLES);
 
-  const canTransferNonConforming = functionalTestAccess || NON_CONFORMING_TRANSFER_ROLES.some(
-    (allowedRole) => allowedRole === role,
-  );
+  const canTransferNonConforming =
+    functionalTestAccess ||
+    hasSessionRole(sessionUser, NON_CONFORMING_TRANSFER_ROLES);
 
   const canAccessPage = canTransferNormal || canTransferNonConforming;
 
@@ -442,15 +403,14 @@ export default function InventoryTransfers({ onSuccess }: Props) {
     setError("");
     setSuccess("");
 
-    const currentRole = getCurrentRole();
+    const currentUser = readSessionAccessUser();
 
-    const allowedNormal = functionalTestAccess || NORMAL_TRANSFER_ROLES.some(
-      (allowedRole) => allowedRole === currentRole,
-    );
+    const allowedNormal =
+      functionalTestAccess || hasSessionRole(currentUser, NORMAL_TRANSFER_ROLES);
 
-    const allowedNonConforming = functionalTestAccess || NON_CONFORMING_TRANSFER_ROLES.some(
-      (allowedRole) => allowedRole === currentRole,
-    );
+    const allowedNonConforming =
+      functionalTestAccess ||
+      hasSessionRole(currentUser, NON_CONFORMING_TRANSFER_ROLES);
 
     if (isNonConforming && !allowedNonConforming) {
       setError(

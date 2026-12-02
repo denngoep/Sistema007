@@ -13,41 +13,11 @@ import {
 
 import "../styles/InventoryReceipts.css";
 import { useFunctionalTestAccess } from "../components/functional-test-access";
+import { hasSessionRole, readSessionAccessUser } from "../utils/session-access";
 
 type ReceiptFilter = "TODOS" | "PENDIENTE" | "CONFORME" | "NO_CONFORME";
 
 type ReviewResult = "CONFORME" | "NO_CONFORME";
-
-type InventoryRole =
-  | "ADMINISTRADOR"
-  | "REGENTE_FARMACIA"
-  | "QUIMICO_FARMACEUTICO"
-  | "AUXILIAR_FARMACIA";
-
-function getCurrentRole(): InventoryRole | null {
-  try {
-    const storedUser = localStorage.getItem("user");
-
-    if (!storedUser) return null;
-
-    const user = JSON.parse(storedUser) as {
-      rol?: string;
-    };
-
-    const allowedRoles: InventoryRole[] = [
-      "ADMINISTRADOR",
-      "REGENTE_FARMACIA",
-      "QUIMICO_FARMACEUTICO",
-      "AUXILIAR_FARMACIA",
-    ];
-
-    return allowedRoles.includes(user.rol as InventoryRole)
-      ? (user.rol as InventoryRole)
-      : null;
-  } catch {
-    return null;
-  }
-}
 
 function formatDate(value?: string | null) {
   if (!value) return "Sin fecha";
@@ -71,11 +41,16 @@ export default function InventoryReceipts() {
   const listRef = useRef<HTMLDivElement>(null);
   const detailRef = useRef<HTMLDivElement>(null);
 
-  const role = getCurrentRole();
+  const sessionUser = readSessionAccessUser();
   const functionalTestAccess = useFunctionalTestAccess();
 
   const canReview =
-    functionalTestAccess || role === "ADMINISTRADOR" || role === "REGENTE_FARMACIA" || role === "QUIMICO_FARMACEUTICO";
+    functionalTestAccess ||
+    hasSessionRole(sessionUser, [
+      "ADMINISTRADOR",
+      "REGENTE_FARMACIA",
+      "QUIMICO_FARMACEUTICO",
+    ]);
 
   const [receipts, setReceipts] = useState<InventoryReceiptListItem[]>([]);
 

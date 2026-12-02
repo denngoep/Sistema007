@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { ArrowLeft } from "lucide-react";
 import {
   getInventoryReceiptById,
   updateInventoryReceipt,
@@ -745,10 +746,11 @@ export default function InventoryReceiptManage() {
     <main className="s007-receipt-page">
       <button
         type="button"
-        className="receipt-secondary-button"
+        className="inventory-back-button s007-receipt-back"
         onClick={() => navigate("/inventory")}
         disabled={saving}
       >
+        <ArrowLeft size={16} aria-hidden="true" />
         Volver al inventario
       </button>
 
@@ -955,7 +957,7 @@ export default function InventoryReceiptManage() {
                 </form>
 
                 {inventoryDocumentsEnabled && (
-                  <section className="receipt-detail-panel" style={{ marginTop: 20 }}>
+                  <section className="receipt-detail-panel s007-panel s007-receipt-documents-panel">
                     <h3>Facturas y anexos</h3>
                     <p>Adjunta PDF, PNG o JPEG de máximo 10 MB. Los documentos quedan bajo custodia privada.</p>
                     <div className="inventory-receipt-footer">

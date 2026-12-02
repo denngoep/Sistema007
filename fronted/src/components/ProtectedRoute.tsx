@@ -3,6 +3,7 @@ import { Navigate } from "react-router-dom";
 import type { UserRole } from "../services/users.service";
 import { getUserPermissions, USER_ROLES } from "../services/users.service";
 import { isAdminSupervisionEnabled } from "./admin-supervision";
+import { sessionEffectiveRoles, type SessionAccessUser } from "../utils/session-access";
 
 interface ProtectedRouteProps {
   children: ReactNode;
@@ -11,12 +12,10 @@ interface ProtectedRouteProps {
   allowPasswordChange?: boolean;
 }
 
-interface SessionUser {
+interface SessionUser extends SessionAccessUser {
   id: number;
   nombre: string;
   email: string;
-  rol?: UserRole;
-  roles?: UserRole[];
   activo: boolean;
   debeCambiarPassword?: boolean;
 }
@@ -37,12 +36,17 @@ function ProtectedRoute({ children, allowedRoles, supervisionFallback, allowPass
     return <Navigate to="/login" replace />;
   }
 
-  if (!user || user.activo !== true || !user.rol || !USER_ROLES.includes(user.rol)) {
+  const effectiveRoles = sessionEffectiveRoles(user);
+  if (
+    !user ||
+    user.activo !== true ||
+    effectiveRoles.length === 0 ||
+    !effectiveRoles.every((role) => USER_ROLES.includes(role))
+  ) {
     return <Navigate to="/login" replace />;
   }
   if (user.debeCambiarPassword === true && !allowPasswordChange) return <Navigate to="/change-password" replace />;
 
-  const effectiveRoles = user.roles?.length ? user.roles : [user.rol];
   if (allowedRoles && !effectiveRoles.some((role) => role && allowedRoles.includes(role))) {
     return <FunctionalTestRouteGate user={user} supervisionFallback={supervisionFallback}>{children}</FunctionalTestRouteGate>;
   }

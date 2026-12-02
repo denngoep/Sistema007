@@ -25,6 +25,10 @@ import type {
 
 import { subscribeUserPermissions } from "../services/users.service";
 import { isAdminSupervisionEnabled } from "../components/admin-supervision";
+import {
+  isSessionPermissionRestricted,
+  sessionEffectiveRoles,
+} from "../utils/session-access";
 
 import "../styles/Dashboard.css";
 import "../styles/DashboardPanel.css";
@@ -32,7 +36,7 @@ import "../styles/DashboardPanel.css";
 type SessionUser = {
   nombre?: string;
   rol?: UserRole;
-  roles?: { rol: UserRole }[];
+  roles?: UserRole[] | { rol: UserRole }[];
   permisos?: {
     permiso: PermissionKey;
     permitido: boolean;
@@ -115,22 +119,13 @@ export default function Dashboard() {
     [],
   );
 
-  const effectiveRoles = useMemo(
-    () =>
-      Array.from(
-        new Set<UserRole>([
-          ...(user.rol ? [user.rol] : []),
-          ...(user.roles ?? []).map((item) => item.rol),
-        ]),
-      ),
-    [user],
-  );
+  const effectiveRoles = useMemo(() => sessionEffectiveRoles(user), [user]);
 
   const restrictions = useMemo(
     () =>
       new Set(
         (user.permisos ?? [])
-          .filter((item) => !item.permitido)
+          .filter((item) => isSessionPermissionRestricted(user, item.permiso))
           .map((item) => item.permiso),
       ),
     [user],
