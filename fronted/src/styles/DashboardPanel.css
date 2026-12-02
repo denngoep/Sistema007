@@ -83,48 +83,36 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 5px;
 
-  margin-top: 12px;
-}
-
-.dashboard-panel-v2 .dp-profile-details > span {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-
-  min-width: 0;
-  min-height: 0;
-  padding: 3px 0;
-
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-
+  margin: 9px 0 0;
   color: var(--dp-muted);
   font-size: 11px;
   font-weight: 500;
   line-height: 1.4;
+}
+
+.dashboard-panel-v2 .dp-profile-details > span {
+  min-width: 0;
   overflow-wrap: anywhere;
-  cursor: default;
 }
 
-.dashboard-panel-v2 .dp-profile-details > span + span {
-  padding-left: 10px;
-  border-left: 1px solid var(--dp-border);
+.dashboard-panel-v2 .dp-profile-details__separator {
+  color: var(--dp-border);
+  font-weight: 600;
 }
 
-.dashboard-panel-v2 .dp-profile-details > span svg {
+.dashboard-panel-v2 .dp-profile-details > svg {
   flex-shrink: 0;
-  width: 17px;
-  height: 17px;
+  width: 15px;
+  height: 15px;
   color: var(--dp-accent);
 }
 
 @media (max-width: 760px) {
-  .dashboard-panel-v2 .dp-profile-details > span + span {
-    padding-left: 0;
-    border-left: 0;
+  .dashboard-panel-v2 .dp-profile-details {
+    gap: 5px;
+    width: auto;
   }
 }
 
@@ -552,17 +540,6 @@ html[data-theme="dark"] .dashboard-panel-v2 .amber {
 
   .dashboard-panel-v2 .dp-welcome h2 {
     font-size: 21px;
-  }
-
-  .dashboard-panel-v2 .dp-profile-details {
-    flex-direction: row;
-    gap: 8px;
-    width: 100%;
-  }
-
-  .dashboard-panel-v2 .dp-profile-details > span {
-    width: auto;
-    padding: 3px 0;
   }
 
   .dashboard-panel-v2 .dp-module-card {

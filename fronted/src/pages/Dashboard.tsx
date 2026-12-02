@@ -321,22 +321,21 @@ export default function Dashboard() {
 
           <p>Bienvenido a tu espacio de trabajo institucional.</p>
 
-          <div className="dp-profile-details">
-            <span>
-              <UserRound size={15} />
-              {roleName}
+          <p className="dp-profile-details">
+            <UserRound size={15} aria-hidden="true" />
+            <span>{roleName}</span>
+            <span className="dp-profile-details__separator" aria-hidden="true">
+              ·
             </span>
-
+            <Building2 size={15} aria-hidden="true" />
             <span>
-              <Building2 size={15} />
-
               {loading
                 ? "Consultando servicio..."
                 : error
                   ? "Servicio no verificado"
                   : serviceName}
             </span>
-          </div>
+          </p>
         </div>
 
         <div className="dp-welcome-date">

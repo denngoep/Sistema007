@@ -405,7 +405,7 @@
 
   .hero-content {
     width: 100%;
-    padding: 30px 20px 210px;
+    padding: clamp(24px, 4svh, 32px) 20px 0;
 
     transform: none;
   }
@@ -474,7 +474,7 @@
     bottom: 0;
 
     width: 100%;
-    height: 250px;
+    height: clamp(250px, 45svh, 380px);
 
     object-fit: cover;
     object-position: 62% center;
@@ -484,7 +484,7 @@
     top: auto;
     bottom: 0;
 
-    height: 250px;
+    height: clamp(250px, 45svh, 380px);
 
     background: linear-gradient(
       180deg,
@@ -508,7 +508,7 @@
 
 @media (max-width: 360px) {
   .hero-content {
-    padding: 26px 16px 180px;
+    padding: 22px 16px 0;
   }
 
   .hero-text h1 {
@@ -526,7 +526,7 @@
 
   .hero-background-image,
   .hero-background-overlay {
-    height: 220px;
+    height: clamp(220px, 43svh, 300px);
   }
 }
 

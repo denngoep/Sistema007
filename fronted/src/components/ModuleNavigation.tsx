@@ -502,6 +502,8 @@ export default function ModuleNavigation({
     !collapsed &&
     (opened.route === routeKey ? opened.group === id : activeGroup === id);
 
+  const hasExpandedGroup = groups.some((group) => group.show && isOpen(group.id));
+
   const toggleCollapsed = () => {
     setCollapsed((value) => {
       const next = !value;
@@ -562,7 +564,11 @@ export default function ModuleNavigation({
           )}
         </div>
 
-        <nav className="module-navigation__menu">
+        <nav
+          className={`module-navigation__menu ${
+            hasExpandedGroup ? "module-navigation__menu--expanded" : ""
+          }`}
+        >
           <NavLink
             to="/dashboard"
             title="Inicio"

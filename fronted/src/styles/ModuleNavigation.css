@@ -136,9 +136,7 @@
 /* Cuando se abre un submódulo, se conserva
    una distribución compacta y desplazable. */
 
-.module-navigation__menu:has(
-  .module-navigation__group-toggle[aria-expanded="true"]
-) {
+.module-navigation__menu--expanded {
   justify-content: flex-start;
   gap: 8px;
 }
@@ -774,12 +772,6 @@ html[data-theme="dark"]
    ========================================= */
 
 @media (max-height: 650px) {
-  .module-navigation__menu {
-    justify-content: flex-start;
-    gap: 8px;
-    padding-block: 12px;
-  }
-
   .module-navigation__brand {
     min-height: 64px;
   }
