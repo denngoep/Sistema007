@@ -8,9 +8,11 @@ import {
   Stethoscope,
   Users,
   ShieldCheck,
+  ShieldAlert,
   LayoutGrid,
   Building2,
   UserRound,
+  X,
   type LucideIcon,
 } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -22,7 +24,6 @@ import type {
 } from "../services/users.service";
 
 import { subscribeUserPermissions } from "../services/users.service";
-
 import { isAdminSupervisionEnabled } from "../components/admin-supervision";
 
 import "../styles/Dashboard.css";
@@ -267,12 +268,52 @@ export default function Dashboard() {
     } | null
   )?.userManagementMessage;
 
+  const accessDenied =
+    !loading && !error && permissions?.canManageUsers === false;
+
+  function dismissAlert() {
+    const state = {
+      ...(location.state ?? {}),
+    };
+
+    delete state.userManagementMessage;
+
+    navigate(location.pathname + location.search + location.hash, {
+      replace: true,
+      state,
+    });
+  }
+
   return (
     <main className="dashboard-page dashboard-panel-v2">
       {message && (
-        <p className="dashboard-alert" role="alert">
-          {message}
-        </p>
+        <div className="dp-security-alert" role="alert">
+          <span className="dp-security-alert-icon">
+            <ShieldAlert size={23} strokeWidth={1.8} />
+          </span>
+
+          <div className="dp-security-alert-content">
+            <strong>
+              {accessDenied ? "Acceso restringido" : "Aviso de seguridad"}
+            </strong>
+
+            <p>
+              {accessDenied
+                ? "Tu perfil no cuenta con los permisos necesarios para administrar usuarios. Si necesitas acceso, comunícate con el administrador general."
+                : message}
+            </p>
+          </div>
+
+          <button
+            type="button"
+            className="dp-security-alert-close"
+            onClick={dismissAlert}
+            aria-label="Cerrar aviso"
+            title="Cerrar aviso"
+          >
+            <X size={19} />
+          </button>
+        </div>
       )}
 
       <section className="dp-welcome">
@@ -293,6 +334,7 @@ export default function Dashboard() {
 
             <span>
               <Building2 size={15} />
+
               {loading
                 ? "Consultando servicio..."
                 : error
@@ -326,13 +368,17 @@ export default function Dashboard() {
         {loading ? (
           <div className="dp-empty-state" role="status">
             <LayoutGrid size={25} />
+
             <h4>Consultando tus accesos</h4>
+
             <p>Preparando el espacio de trabajo.</p>
           </div>
         ) : error ? (
           <div className="dp-empty-state" role="alert">
             <ShieldCheck size={25} />
+
             <h4>No fue posible consultar tus accesos</h4>
+
             <p>Actualiza la página o inicia sesión nuevamente.</p>
 
             <button

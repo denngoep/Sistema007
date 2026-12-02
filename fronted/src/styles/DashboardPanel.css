@@ -594,3 +594,125 @@ html[data-theme="dark"] .dashboard-panel-v2 .amber {
     transform: none;
   }
 }
+
+/* ALERTA DE SEGURIDAD DEL DASHBOARD */
+
+.dashboard-panel-v2 .dp-security-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 16px 18px;
+  margin: 0 0 18px;
+
+  background: #fff7e6;
+  border: 1px solid #e7c482;
+  border-left: 4px solid #b77916;
+  border-radius: 9px;
+  color: #754509;
+}
+
+.dp-security-alert-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: #ffebc1;
+  color: #925409;
+}
+
+.dp-security-alert-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.dashboard-panel-v2 .dp-security-alert-content strong {
+  display: block;
+  margin-bottom: 5px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.4;
+  color: #754509;
+}
+
+.dashboard-panel-v2 .dp-security-alert-content p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #754509;
+}
+
+.dp-security-alert-close {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: #925409;
+  cursor: pointer;
+}
+
+.dp-security-alert-close:hover {
+  background: #ffebc1;
+}
+
+.dp-security-alert-close:focus-visible {
+  outline: 2px solid #b77916;
+  outline-offset: 2px;
+}
+
+/* MODO OSCURO */
+
+html[data-theme="dark"] .dashboard-panel-v2 .dp-security-alert {
+  background: #392e20;
+  border-color: #806033;
+  border-left-color: #e9b65e;
+  color: #ffe5af;
+}
+
+html[data-theme="dark"] .dp-security-alert-icon {
+  background: #544022;
+  color: #f4c675;
+}
+
+html[data-theme="dark"] .dashboard-panel-v2 .dp-security-alert-content strong {
+  color: #ffdda0;
+}
+
+html[data-theme="dark"] .dashboard-panel-v2 .dp-security-alert-content p {
+  color: #f5dfb7;
+}
+
+html[data-theme="dark"] .dp-security-alert-close {
+  color: #f4c675;
+}
+
+html[data-theme="dark"] .dp-security-alert-close:hover {
+  background: #544022;
+}
+
+/* ADAPTACIÓN A PANTALLAS PEQUEÑAS */
+
+@media (max-width: 600px) {
+  .dashboard-panel-v2 .dp-security-alert {
+    gap: 10px;
+    padding: 12px;
+  }
+
+  .dp-security-alert-icon {
+    width: 30px;
+    height: 30px;
+  }
+
+  .dashboard-panel-v2 .dp-security-alert-content p {
+    font-size: 12px;
+  }
+}
