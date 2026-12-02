@@ -943,7 +943,7 @@ html[data-theme="dark"]
     display: flex;
     flex: 1 1 0%;
     flex-direction: column;
-    justify-content: flex-start !important;
+    justify-content: space-between !important;
     min-height: 0;
     gap: 8px;
     padding: 16px 11px;
@@ -970,5 +970,13 @@ html[data-theme="dark"]
     justify-content: flex-start !important;
     gap: 8px;
     padding-block: 14px;
+  }
+}
+
+@media (min-width: 761px) and (max-height: 700px) {
+  .module-layout .module-navigation__menu {
+    justify-content: flex-start !important;
+    gap: 7px;
+    padding-block: 12px;
   }
 }
