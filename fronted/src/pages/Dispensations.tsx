@@ -14,6 +14,7 @@ import {
 
 import {
   getPatientMedications,
+  searchDispensationPatients,
   validateDispensation,
   createDispensation,
   generateDispensationReceipt,
@@ -29,6 +30,8 @@ import type {
   ValidateDispensationRequest,
   CreateDispensationResponse,
   DispensationReceiptResponse,
+  DispensationSearchCandidate,
+  DispensationSearchFilters,
 } from "../services/dispensations.service";
 
 import { getInventoryWarehouses } from "../services/inventory.service";
@@ -440,7 +443,15 @@ function Dispensations() {
 
   const activeSection = isReadOnlyAdministrator ? "history" : section;
 
-  const [numeroDocumento, setNumeroDocumento] = useState("");
+  const [filtrosConsulta, setFiltrosConsulta] = useState({
+    numeroDocumento: "",
+    nombre: "",
+    numeroIngreso: "",
+    formulacionId: "",
+  });
+  const [coincidencias, setCoincidencias] = useState<
+    DispensationSearchCandidate[]
+  >([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -575,13 +586,78 @@ function Dispensations() {
   function nuevaConsulta() {
     if (ocupado || recuperandoEntrega) return;
 
-    setNumeroDocumento("");
+    setFiltrosConsulta({
+      numeroDocumento: "",
+      nombre: "",
+      numeroIngreso: "",
+      formulacionId: "",
+    });
+    setCoincidencias([]);
     setResultado(null);
     setError("");
     setRecoveryMessage("");
 
     limpiarSeleccion();
     limpiarRegistro();
+  }
+
+  function actualizarFiltroConsulta(
+    field: keyof typeof filtrosConsulta,
+    value: string,
+  ) {
+    setFiltrosConsulta((current) => ({ ...current, [field]: value }));
+    setCoincidencias([]);
+    setError("");
+    setResultado(null);
+    setRecoveryMessage("");
+    limpiarSeleccion();
+    limpiarRegistro();
+  }
+
+  function criteriosConsulta(): DispensationSearchFilters {
+    const formulacionId = Number(filtrosConsulta.formulacionId);
+    return {
+      numeroDocumento: filtrosConsulta.numeroDocumento.trim() || undefined,
+      nombre: filtrosConsulta.nombre.trim() || undefined,
+      numeroIngreso: filtrosConsulta.numeroIngreso.trim() || undefined,
+      formulacionId:
+        Number.isSafeInteger(formulacionId) && formulacionId > 0
+          ? formulacionId
+          : undefined,
+    };
+  }
+
+  async function cargarPaciente(
+    candidate: DispensationSearchCandidate,
+    filters = criteriosConsulta(),
+  ) {
+    setLoading(true);
+    setError("");
+    setResultado(null);
+    setRecoveryMessage("");
+    limpiarSeleccion();
+    limpiarRegistro();
+
+    try {
+      const data = await getPatientMedications(candidate.numeroDocumento, {
+        numeroIngreso: filters.numeroIngreso,
+        formulacionId: filters.formulacionId,
+      });
+      setResultado(data);
+      setCoincidencias([]);
+      setFiltrosConsulta((current) => ({
+        ...current,
+        numeroDocumento: candidate.numeroDocumento,
+      }));
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "No fue posible consultar las formulaciones del paciente.",
+      );
+    } finally {
+      setLoading(false);
+    }
   }
 
   async function buscarPaciente(event: FormEvent<HTMLFormElement>) {
@@ -591,22 +667,44 @@ function Dispensations() {
       return;
     }
 
-    const documento = numeroDocumento.trim();
+    const filters = criteriosConsulta();
+    if (
+      !filters.numeroDocumento &&
+      !filters.nombre &&
+      !filters.numeroIngreso &&
+      !filters.formulacionId
+    ) {
+      setError("Ingresa al menos un criterio para consultar pacientes.");
+      return;
+    }
 
-    if (!documento) return;
+    if (
+      filtrosConsulta.formulacionId.trim() &&
+      !filters.formulacionId
+    ) {
+      setError("El número de formulación debe ser un entero positivo.");
+      return;
+    }
 
     setLoading(true);
     setError("");
     setResultado(null);
+    setCoincidencias([]);
     setRecoveryMessage("");
 
     limpiarSeleccion();
     limpiarRegistro();
 
     try {
-      const data = await getPatientMedications(documento);
+      const response = await searchDispensationPatients(filters);
 
-      setResultado(data);
+      if (response.total === 0) {
+        setError("No se encontraron pacientes con los criterios indicados.");
+      } else if (response.total === 1) {
+        await cargarPaciente(response.items[0], filters);
+      } else {
+        setCoincidencias(response.items);
+      }
     } catch (err) {
       setError(
         err instanceof Error
@@ -1052,27 +1150,11 @@ function Dispensations() {
             </div>
           </div>
 
-          <form onSubmit={buscarPaciente}>
-            <div
-              style={{
-                display: "flex",
-                alignItems: "flex-end",
-                flexWrap: "wrap",
-                gap: 10,
-                padding: 12,
-                border: "1px solid var(--s007-border)",
-                borderRadius: 8,
-                background: "var(--s007-surface)",
-                marginTop: 12,
-              }}
-            >
-              <div
-                style={{
-                  flex: "1 1 250px",
-                  maxWidth: 420,
-                  minWidth: 0,
-                }}
-              >
+          <form
+            onSubmit={buscarPaciente}
+            className="dispensation-patient-search dispensation-patient-search--advanced"
+          >
+              <div className="dispensation-patient-search__field">
                 <label htmlFor="numeroDocumento" style={labelStyle}>
                   Número de documento
                 </label>
@@ -1080,30 +1162,77 @@ function Dispensations() {
                 <input
                   id="numeroDocumento"
                   type="text"
-                  value={numeroDocumento}
-                  onChange={(event) => {
-                    setNumeroDocumento(event.target.value);
-                    setError("");
-                    setResultado(null);
-                    setRecoveryMessage("");
-
-                    limpiarSeleccion();
-                    limpiarRegistro();
-                  }}
+                  value={filtrosConsulta.numeroDocumento}
+                  onChange={(event) =>
+                    actualizarFiltroConsulta("numeroDocumento", event.target.value)
+                  }
                   placeholder="Documento del paciente"
                   autoComplete="off"
                   disabled={ocupado || recuperandoEntrega}
                   style={fieldStyle}
-                  required
+                />
+              </div>
+
+              <div className="dispensation-patient-search__field">
+                <label htmlFor="nombrePaciente" style={labelStyle}>
+                  Nombre o apellido
+                </label>
+                <input
+                  id="nombrePaciente"
+                  type="search"
+                  value={filtrosConsulta.nombre}
+                  onChange={(event) =>
+                    actualizarFiltroConsulta("nombre", event.target.value)
+                  }
+                  placeholder="Nombre o apellido"
+                  autoComplete="off"
+                  disabled={ocupado || recuperandoEntrega}
+                  style={fieldStyle}
+                />
+              </div>
+
+              <div className="dispensation-patient-search__field">
+                <label htmlFor="numeroIngreso" style={labelStyle}>
+                  Número de ingreso
+                </label>
+                <input
+                  id="numeroIngreso"
+                  type="text"
+                  value={filtrosConsulta.numeroIngreso}
+                  onChange={(event) =>
+                    actualizarFiltroConsulta("numeroIngreso", event.target.value)
+                  }
+                  placeholder="Ej. 00007"
+                  autoComplete="off"
+                  disabled={ocupado || recuperandoEntrega}
+                  style={fieldStyle}
+                />
+              </div>
+
+              <div className="dispensation-patient-search__field">
+                <label htmlFor="numeroFormulacion" style={labelStyle}>
+                  Número de formulación
+                </label>
+                <input
+                  id="numeroFormulacion"
+                  type="text"
+                  inputMode="numeric"
+                  value={filtrosConsulta.formulacionId}
+                  onChange={(event) =>
+                    actualizarFiltroConsulta("formulacionId", event.target.value)
+                  }
+                  placeholder="Ej. 13"
+                  autoComplete="off"
+                  disabled={ocupado || recuperandoEntrega}
+                  style={fieldStyle}
                 />
               </div>
 
               <button
                 type="submit"
+                className="dispensation-patient-search__button"
                 style={secondaryButtonStyle}
-                disabled={
-                  !numeroDocumento.trim() || ocupado || recuperandoEntrega
-                }
+                disabled={ocupado || recuperandoEntrega}
               >
                 <Search size={15} />
 
@@ -1112,13 +1241,13 @@ function Dispensations() {
 
               <button
                 type="button"
+                className="dispensation-patient-search__button"
                 style={neutralButtonStyle}
                 onClick={nuevaConsulta}
                 disabled={ocupado || recuperandoEntrega}
               >
                 Limpiar consulta
               </button>
-            </div>
           </form>
 
           {error && (
@@ -1127,7 +1256,28 @@ function Dispensations() {
             </div>
           )}
 
-          {!resultado && !loading && !error && (
+          {coincidencias.length > 1 && !loading && (
+            <section className="dispensation-search-results" aria-live="polite">
+              <h3>Coincidencias de pacientes</h3>
+              <p>Selecciona el paciente para consultar sus formulaciones vigentes.</p>
+              <div className="dispensation-search-results__list">
+                {coincidencias.map((candidate) => (
+                  <button
+                    type="button"
+                    key={candidate.id}
+                    className="dispensation-search-results__item"
+                    onClick={() => void cargarPaciente(candidate)}
+                    disabled={ocupado || recuperandoEntrega}
+                  >
+                    <strong>{candidate.nombres} {candidate.apellidos}</strong>
+                    <span>{candidate.tipoDocumento} {candidate.numeroDocumento}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {!resultado && !loading && !error && coincidencias.length === 0 && (
             <div
               style={{
                 ...cardStyle,
@@ -1150,7 +1300,7 @@ function Dispensations() {
               </h3>
 
               <p>
-                Ingresa el documento del paciente para consultar sus
+                Busca por documento, nombre, ingreso o formulación para consultar
                 formulaciones médicas vigentes.
               </p>
             </div>

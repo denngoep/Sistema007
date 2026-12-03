@@ -75,6 +75,26 @@ export interface PatientMedicationsResponse {
   formulacionesVigentes: DispensationFormulation[];
 }
 
+export interface DispensationSearchFilters {
+  numeroDocumento?: string;
+  nombre?: string;
+  numeroIngreso?: string;
+  formulacionId?: number;
+}
+
+export interface DispensationSearchCandidate {
+  id: number;
+  tipoDocumento: string;
+  numeroDocumento: string;
+  nombres: string;
+  apellidos: string;
+}
+
+export interface DispensationSearchResponse {
+  items: DispensationSearchCandidate[];
+  total: number;
+}
+
 // VALIDACIÓN DE DISPENSACIÓN
 
 export interface ValidateDispensationRequest {
@@ -243,6 +263,10 @@ async function getResponseData<T>(response: Response): Promise<T> {
 
 export async function getPatientMedications(
   numeroDocumento: string,
+  filters: Pick<
+    DispensationSearchFilters,
+    "numeroIngreso" | "formulacionId"
+  > = {},
 ): Promise<PatientMedicationsResponse> {
   const documento = numeroDocumento.trim();
 
@@ -250,8 +274,17 @@ export async function getPatientMedications(
     throw new Error("Debes ingresar el número de documento del paciente.");
   }
 
+  const query = new URLSearchParams();
+  if (filters.numeroIngreso?.trim()) {
+    query.set("numeroIngreso", filters.numeroIngreso.trim());
+  }
+  if (filters.formulacionId) {
+    query.set("formulacionId", String(filters.formulacionId));
+  }
+
+  const suffix = query.size ? `?${query.toString()}` : "";
   const response = await fetch(
-    `${API_URL}/dispensations/patient/${encodeURIComponent(documento)}/medications`,
+    `${API_URL}/dispensations/patient/${encodeURIComponent(documento)}/medications${suffix}`,
     {
       method: "GET",
       headers: getAuthHeaders(),
@@ -259,6 +292,26 @@ export async function getPatientMedications(
   );
 
   return getResponseData<PatientMedicationsResponse>(response);
+}
+
+export async function searchDispensationPatients(
+  filters: DispensationSearchFilters,
+): Promise<DispensationSearchResponse> {
+  const query = new URLSearchParams();
+
+  Object.entries(filters).forEach(([key, value]) => {
+    if (value === undefined || value === null) return;
+    const normalized = String(value).trim();
+    if (normalized) query.set(key, normalized);
+  });
+
+  const response = await fetch(`${API_URL}/dispensations/search?${query}`, {
+    method: "GET",
+    headers: getAuthHeaders(),
+    cache: "no-store",
+  });
+
+  return getResponseData<DispensationSearchResponse>(response);
 }
 
 // VALIDAR DISPENSACIÓN Y EXISTENCIAS

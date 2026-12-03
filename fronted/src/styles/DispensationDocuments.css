@@ -114,6 +114,81 @@
   white-space: nowrap;
 }
 
+.dispensation-patient-search--advanced {
+  grid-template-columns: repeat(4, minmax(150px, 1fr));
+}
+
+.dispensation-patient-search--advanced .dispensation-patient-search__button {
+  justify-self: stretch;
+}
+
+.dispensation-search-results {
+  margin-top: 14px;
+  padding: 14px;
+  border: 1px solid var(--s007-border);
+  border-radius: 8px;
+  background: var(--s007-surface);
+  color: var(--s007-text);
+}
+
+.dispensation-search-results h3,
+.dispensation-search-results p {
+  margin: 0;
+}
+
+.dispensation-search-results h3 {
+  color: var(--s007-heading);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.dispensation-search-results p {
+  margin-top: 4px;
+  color: var(--s007-muted);
+  font-size: 12px;
+}
+
+.dispensation-search-results__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.dispensation-search-results__item {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--s007-border);
+  border-radius: 8px;
+  background: var(--s007-control);
+  color: var(--s007-text);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.dispensation-search-results__item:hover:not(:disabled),
+.dispensation-search-results__item:focus-visible {
+  border-color: var(--s007-accent);
+  outline: none;
+}
+
+.dispensation-search-results__item strong {
+  overflow: hidden;
+  color: var(--s007-heading);
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dispensation-search-results__item span {
+  color: var(--s007-muted);
+  font-size: 11px;
+}
+
 .dispensation-documents__search label,
 .dispensation-documents__form-section label,
 .dispensation-documents__file-field {
@@ -1075,6 +1150,10 @@ html[data-theme="dark"] .dispensation-documents__search button[type="submit"] {
 }
 
 @media (max-width: 760px) {
+  .dispensation-patient-search--advanced {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .dispensation-documents {
     margin: 12px 0;
     padding: 12px;
