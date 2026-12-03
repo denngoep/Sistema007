@@ -276,8 +276,62 @@ html[data-theme="dark"] .medical-attention-form {
 .medical-regimen-mode {
   display: grid;
   align-content: end;
-  gap: 5px;
+  gap: 6px;
   padding-bottom: 1px;
+}
+
+.medical-regimen-mode__label {
+  color: var(--medical-heading);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.medical-regimen-mode__selector {
+  display: inline-grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: min(100%, 286px);
+  overflow: hidden;
+  border: 1px solid var(--medical-selected-border);
+  border-radius: 7px;
+  background: var(--medical-background);
+}
+
+.medical-attention-form .medical-regimen-mode__option {
+  min-height: 36px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--medical-muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.25;
+  cursor: pointer;
+  transition:
+    background-color 0.18s ease,
+    color 0.18s ease;
+}
+
+.medical-attention-form .medical-regimen-mode__option + .medical-regimen-mode__option {
+  border-left: 1px solid var(--medical-selected-border);
+}
+
+.medical-attention-form .medical-regimen-mode__option:hover:not(.is-active) {
+  background: var(--medical-surface);
+  color: var(--medical-text);
+}
+
+.medical-attention-form .medical-regimen-mode__option.is-active {
+  background: var(--medical-primary);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.medical-attention-form .medical-regimen-mode__option:focus-visible {
+  position: relative;
+  outline: 2px solid var(--medical-accent);
+  outline-offset: -2px;
 }
 
 .medical-regimen-mode small {

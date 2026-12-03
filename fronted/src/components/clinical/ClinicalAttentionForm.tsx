@@ -1656,24 +1656,28 @@ function ClinicalAttentionForm({
                           />
                         </label>
 
-                        <div className="medical-regimen-mode">
-                          {usesStructuredRegimen ? (
+                        <div className="medical-regimen-mode" role="group" aria-label="Modalidad de pauta">
+                          <span className="medical-regimen-mode__label">
+                            Modalidad de pauta
+                          </span>
+                          <div className="medical-regimen-mode__selector">
                             <button
                               type="button"
-                              className="medical-text-button"
-                              onClick={() => setUsesStructuredRegimen(false)}
-                            >
-                              Usar pauta libre
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              className="medical-text-button"
+                              className={`medical-regimen-mode__option${usesStructuredRegimen ? " is-active" : ""}`}
+                              aria-pressed={usesStructuredRegimen}
                               onClick={useStructuredRegimen}
                             >
-                              Usar pauta estructurada
+                              Pauta estructurada
                             </button>
-                          )}
+                            <button
+                              type="button"
+                              className={`medical-regimen-mode__option${!usesStructuredRegimen ? " is-active" : ""}`}
+                              aria-pressed={!usesStructuredRegimen}
+                              onClick={() => setUsesStructuredRegimen(false)}
+                            >
+                              Pauta libre
+                            </button>
+                          </div>
                           <small>
                             La vigencia de la formulación se configura por separado y no reemplaza la duración.
                           </small>
