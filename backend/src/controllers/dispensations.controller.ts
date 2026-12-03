@@ -8,6 +8,7 @@ import { DispensationSupportDto } from '../dto/dispensation-support.dto';
 
 import {
   Body,
+  BadRequestException,
   Headers,
   Query,
   Res,
@@ -31,6 +32,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { CreateDispensationDto } from '../dto/create-dispensation.dto';
 
 import { ValidateDispensationDto } from '../dto/validate-dispensation.dto';
+import { SearchDispensationDto } from '../dto/search-dispensation.dto';
 
 import { DispensationsService } from '../services/dispensations.service';
 import { hasFunctionalTestAccess } from '../testing/functional-test-access.service';
@@ -120,15 +122,42 @@ export class DispensationsController {
 
   // HU-022 - CONSULTAR MEDICAMENTOS A DISPENSAR
 
+  @Get('search')
+  async searchPatientsForDispensation(
+    @Req() req: AuthenticatedRequest,
+    @Query() filters: SearchDispensationDto,
+  ) {
+    await this.requireDispensationAccess(req, true);
+
+    return this.dispensationsService.searchPatientsForDispensation(filters);
+  }
+
   @Get('patient/:numeroDocumento/medications')
   async getMedicationsToDispense(
     @Req() req: AuthenticatedRequest,
 
     @Param('numeroDocumento') numeroDocumento: string,
+    @Query('numeroIngreso') numeroIngreso?: string,
+    @Query('formulacionId') formulacionId?: string,
   ) {
     await this.requireDispensationAccess(req, true);
 
-    return this.dispensationsService.getMedicationsToDispense(numeroDocumento);
+    const normalizedFormulationId = formulacionId
+      ? Number(formulacionId)
+      : undefined;
+
+    if (
+      normalizedFormulationId !== undefined &&
+      (!Number.isSafeInteger(normalizedFormulationId) ||
+        normalizedFormulationId <= 0)
+    ) {
+      throw new BadRequestException('El número de formulación no es válido');
+    }
+
+    return this.dispensationsService.getMedicationsToDispense(numeroDocumento, {
+      numeroIngreso,
+      formulacionId: normalizedFormulationId,
+    });
   }
 
   // HU-023 Y HU-024 - VALIDAR ENTREGA Y EVITAR DOBLE DISPENSACIÓN

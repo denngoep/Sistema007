@@ -12,6 +12,7 @@ import { CreateDispensationDto } from '../dto/create-dispensation.dto';
 import { RegisterDispensationSignatureDto } from '../dto/register-dispensation-signature.dto';
 
 import { ValidateDispensationDto } from '../dto/validate-dispensation.dto';
+import { SearchDispensationDto } from '../dto/search-dispensation.dto';
 
 import { DispensationsRepository } from '../repositories/dispensations.repository';
 import { effectiveRoles } from '../auth/authorization.policy';
@@ -32,7 +33,40 @@ export class DispensationsService {
     return fin;
   }
 
-  async getMedicationsToDispense(numeroDocumento: string) {
+  async searchPatientsForDispensation(filters: SearchDispensationDto) {
+    const normalized = {
+      numeroDocumento: filters.numeroDocumento?.trim(),
+      nombre: filters.nombre?.trim(),
+      numeroIngreso: filters.numeroIngreso?.trim(),
+      formulacionId: filters.formulacionId,
+    };
+
+    if (
+      !normalized.numeroDocumento &&
+      !normalized.nombre &&
+      !normalized.numeroIngreso &&
+      !normalized.formulacionId
+    ) {
+      throw new BadRequestException(
+        'Ingresa al menos un criterio para consultar pacientes.',
+      );
+    }
+
+    const items =
+      await this.dispensationsRepository.findPatientsForDispensation(
+        normalized,
+      );
+
+    return { items, total: items.length };
+  }
+
+  async getMedicationsToDispense(
+    numeroDocumento: string,
+    filters: Pick<
+      SearchDispensationDto,
+      'numeroIngreso' | 'formulacionId'
+    > = {},
+  ) {
     const documento = numeroDocumento?.trim();
 
     if (!documento) {
@@ -75,6 +109,14 @@ export class DispensationsService {
 
                   formulacion.vigenciaMeses,
                 ),
+          )
+
+          .filter(
+            (formulacion) =>
+              (!filters.numeroIngreso ||
+                atencion.numeroIngreso === filters.numeroIngreso.trim()) &&
+              (!filters.formulacionId ||
+                formulacion.id === filters.formulacionId),
           )
 
           .map((formulacion) => ({

@@ -8,6 +8,7 @@ import { receiptSnapshot } from '../dispensations/receipt-snapshot';
 
 import { PrismaService } from '../prisma/prisma.service';
 import { effectiveRoles } from '../auth/authorization.policy';
+import type { Prisma } from '../generated/prisma/client';
 
 @Injectable()
 export class DispensationsRepository {
@@ -64,6 +65,68 @@ export class DispensationsRepository {
           },
         },
       },
+    });
+  }
+
+  findPatientsForDispensation(filters: {
+    numeroDocumento?: string;
+    nombre?: string;
+    numeroIngreso?: string;
+    formulacionId?: number;
+  }) {
+    const conditions: Prisma.PacienteWhereInput[] = [{ activo: true }];
+    const documento = filters.numeroDocumento?.trim();
+    const nombre = filters.nombre?.trim();
+    const ingreso = filters.numeroIngreso?.trim();
+
+    if (documento) {
+      conditions.push({ numeroDocumento: { contains: documento } });
+    }
+
+    if (nombre) {
+      for (const palabra of nombre.split(/\s+/).filter(Boolean)) {
+        conditions.push({
+          OR: [
+            { nombres: { contains: palabra } },
+            { apellidos: { contains: palabra } },
+          ],
+        });
+      }
+    }
+
+    if (ingreso) {
+      conditions.push({
+        historiaClinica: {
+          is: {
+            atenciones: { some: { numeroIngreso: { equals: ingreso } } },
+          },
+        },
+      });
+    }
+
+    if (filters.formulacionId) {
+      conditions.push({
+        historiaClinica: {
+          is: {
+            atenciones: {
+              some: { formulaciones: { some: { id: filters.formulacionId } } },
+            },
+          },
+        },
+      });
+    }
+
+    return this.prisma.paciente.findMany({
+      where: { AND: conditions },
+      select: {
+        id: true,
+        tipoDocumento: true,
+        numeroDocumento: true,
+        nombres: true,
+        apellidos: true,
+      },
+      orderBy: [{ apellidos: 'asc' }, { nombres: 'asc' }, { id: 'asc' }],
+      take: 20,
     });
   }
 
