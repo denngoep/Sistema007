@@ -14,13 +14,37 @@ function load(relative, globals = {}) {
   return context.exports;
 }
 
-const { validateMedication } = load('../src/validation/medication-validation.ts');
+const { calculateMedicationQuantity, validateMedication } = load('../src/validation/medication-validation.ts');
 const medication = { medicamento: 'Metformina', dosis: '1 tableta', frecuencia: 'cada 2 horas', duracion: '30 días', cantidad: 30 };
 
 test('backend and frontend use identical arithmetic rules', () => {
   const read = (name) => fs.readFileSync(path.join(__dirname, name), 'utf8').replace(/\r\n/g, '\n');
   assert.equal(read('../src/validation/medication-validation.ts'), read('../../backend/src/formulations/medication-validation.ts'));
 });
+
+for (const scenario of [
+  { dosis: '1 tableta', frecuencia: 'cada 8 horas', duracion: '10 días', formaFarmaceutica: 'Tableta', expected: 30 },
+  { dosis: '2 cápsulas', frecuencia: '3 veces al día', duracion: '1 semana', formaFarmaceutica: 'Cápsula', expected: 42 },
+  { dosis: '5 ml', frecuencia: '3 veces al día', duracion: '10 días', formaFarmaceutica: 'Solución oral', expected: 150 },
+  { dosis: '1 ampolla', frecuencia: 'cada 24 horas', duracion: '5 días', formaFarmaceutica: 'Ampolla inyectable', expected: 5 },
+]) {
+  test(`calculates explicit compatible regimen ${scenario.dosis}`, () => {
+    const { expected, ...fields } = scenario;
+    assert.equal(calculateMedicationQuantity({ ...medication, ...fields }), expected);
+  });
+}
+
+for (const fields of [
+  { dosis: '500 mg' },
+  { dosis: '5 ml', formaFarmaceutica: 'Tableta' },
+  { dosis: '1 ampolla', formaFarmaceutica: 'Solución oral' },
+  { frecuencia: 'cada 5 horas' },
+  { observaciones: 'Según necesidad' },
+]) {
+  test(`does not calculate ambiguous or incompatible regimen ${JSON.stringify(fields)}`, () => {
+    assert.equal(calculateMedicationQuantity({ ...medication, ...fields }), undefined);
+  });
+}
 
 test('rejects the reported mismatch without changing the prescription', () => {
   const input = Object.freeze({ ...medication });

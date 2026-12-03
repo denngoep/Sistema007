@@ -676,6 +676,38 @@ html[data-theme="dark"] .medical-attention-form {
   overflow-wrap: anywhere;
 }
 
+.medical-quantity-calculation {
+  display: grid;
+  gap: 6px;
+}
+
+.medical-quantity-calculation p {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--medical-selected-border);
+  border-radius: 7px;
+  background: var(--medical-selected-bg);
+  color: var(--medical-text);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.medical-quantity-calculation__result {
+  color: var(--medical-accent) !important;
+}
+
+.medical-quantity-calculation__notice {
+  border-color: var(--medical-border) !important;
+  background: var(--medical-surface) !important;
+  color: var(--medical-muted) !important;
+}
+
+.medical-quantity-calculation__warning {
+  border-color: var(--medical-error-border) !important;
+  background: var(--medical-error-bg) !important;
+  color: var(--medical-error-text) !important;
+}
+
 /* BOTONES Y NAVEGACIÓN INFERIOR */
 
 .medical-footer {

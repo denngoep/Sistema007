@@ -22,7 +22,10 @@ import type {
   CreateFormulationData,
 } from "../../services/formulations.service";
 
-import { validateMedication } from "../../validation/medication-validation";
+import {
+  calculateMedicationQuantity,
+  validateMedication,
+} from "../../validation/medication-validation";
 import { canRegisterClinicalAttention } from "../../validation/clinical-access";
 
 import "../../styles/ClinicalAttentionForm.css";
@@ -153,6 +156,8 @@ function ClinicalAttentionForm({
 
   const [medicationDraft, setMedicationDraft] =
     useState<MedicationDraft>(emptyMedication);
+  const [quantityManuallyEdited, setQuantityManuallyEdited] =
+    useState(false);
 
   const [selectedMedication, setSelectedMedication] =
     useState<CatalogMedication | null>(null);
@@ -166,6 +171,22 @@ function ClinicalAttentionForm({
   >(null);
 
   const [medicationError, setMedicationError] = useState("");
+
+  const calculatedMedicationQuantity = calculateMedicationQuantity(
+    medicationDraft,
+    indicaciones,
+  );
+  const hasCompleteRegimen = [
+    medicationDraft.dosis,
+    medicationDraft.frecuencia,
+    medicationDraft.duracion,
+  ].every((value) => value.trim());
+  const enteredQuantity = Number(medicationDraft.cantidad);
+  const manualQuantityDiffers =
+    quantityManuallyEdited &&
+    calculatedMedicationQuantity !== undefined &&
+    medicationDraft.cantidad.trim() !== "" &&
+    enteredQuantity !== calculatedMedicationQuantity;
 
   // PLAN DE MANEJO
 
@@ -310,6 +331,7 @@ function ClinicalAttentionForm({
   const selectMedication = (medication: CatalogMedication) => {
     setSelectedMedication(medication);
     setManualMedication(false);
+    setQuantityManuallyEdited(false);
 
     setMedicationDraft({
       ...emptyMedication(),
@@ -330,14 +352,54 @@ function ClinicalAttentionForm({
     field: keyof MedicationDraft,
     value: string,
   ) => {
-    setMedicationDraft((current) => ({
-      ...current,
-      [field]: value,
-    }));
+    const isQuantity = field === "cantidad";
+    const nextManualOverride = isQuantity
+      ? value.trim() !== ""
+      : quantityManuallyEdited;
+
+    if (isQuantity) {
+      setQuantityManuallyEdited(nextManualOverride);
+    }
+
+    setMedicationDraft((current) => {
+      const next = { ...current, [field]: value };
+
+      if (nextManualOverride) return next;
+
+      const calculated = calculateMedicationQuantity(next, indicaciones);
+      if (calculated !== undefined) {
+        return { ...next, cantidad: String(calculated) };
+      }
+
+      return [
+        "dosis",
+        "frecuencia",
+        "duracion",
+        "formaFarmaceutica",
+        "observaciones",
+      ].includes(field)
+        ? { ...next, cantidad: "" }
+        : next;
+    });
+  };
+
+  const updateIndicaciones = (value: string) => {
+    setIndicaciones(value);
+
+    if (quantityManuallyEdited) return;
+
+    setMedicationDraft((current) => {
+      const calculated = calculateMedicationQuantity(current, value);
+      return {
+        ...current,
+        cantidad: calculated === undefined ? "" : String(calculated),
+      };
+    });
   };
 
   const resetMedicationDraft = () => {
     setMedicationDraft(emptyMedication());
+    setQuantityManuallyEdited(false);
     setSelectedMedication(null);
     setManualMedication(false);
     setEditingMedicationIndex(null);
@@ -437,6 +499,7 @@ function ClinicalAttentionForm({
     setMedicationError("");
     setMedicationSearch("");
     setMedicationResults([]);
+    setQuantityManuallyEdited(true);
 
     setMedicationDraft({
       medicamento: medication.medicamento,
@@ -1215,7 +1278,7 @@ function ClinicalAttentionForm({
                         maxLength={191}
                         value={indicaciones}
                         onChange={(event) =>
-                          setIndicaciones(event.target.value)
+                          updateIndicaciones(event.target.value)
                         }
                       />
                     </label>
@@ -1394,6 +1457,29 @@ function ClinicalAttentionForm({
                             }
                           />
                         </label>
+                      </div>
+
+                      <div className="medical-quantity-calculation" aria-live="polite">
+                        {calculatedMedicationQuantity !== undefined ? (
+                          <p className="medical-quantity-calculation__result">
+                            Cantidad calculada: {calculatedMedicationQuantity}.
+                            {quantityManuallyEdited
+                              ? " Se conserva la cantidad ingresada manualmente."
+                              : " Se actualiza según dosis, frecuencia y duración."}
+                          </p>
+                        ) : (
+                          hasCompleteRegimen && (
+                            <p className="medical-quantity-calculation__notice">
+                              Esta pauta requiere cantidad manual: no se aplican conversiones de concentración, gotas, frascos ni otras equivalencias. La vigencia no sustituye la duración.
+                            </p>
+                          )
+                        )}
+
+                        {manualQuantityDiffers && (
+                          <p className="medical-quantity-calculation__warning" role="alert">
+                            La cantidad manual ({medicationDraft.cantidad}) difiere de la calculada ({calculatedMedicationQuantity}). Revise la pauta antes de agregar el medicamento.
+                          </p>
+                        )}
                       </div>
 
                       {medicationError && (

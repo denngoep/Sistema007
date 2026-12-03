@@ -10,7 +10,10 @@ import { FormulationsModule } from '../formulations/formulations.module';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuthRepository } from '../repositories/auth.repository';
 import { MailService } from '../services/mail.service';
-import { validateMedication } from '../formulations/medication-validation';
+import {
+  calculateMedicationQuantity,
+  validateMedication,
+} from '../formulations/medication-validation';
 
 jest.mock('../prisma/prisma.service', () => ({
   PrismaService: class PrismaService {},
@@ -292,6 +295,51 @@ describe('Clinical authorship and validation over HTTP (no database)', () => {
 });
 
 describe('Conservative arithmetic checks', () => {
+  it.each([
+    {
+      dosis: '1 tableta',
+      frecuencia: 'cada 8 horas',
+      duracion: '10 días',
+      formaFarmaceutica: 'Tableta',
+      expected: 30,
+    },
+    {
+      dosis: '2 cápsulas',
+      frecuencia: '3 veces al día',
+      duracion: '1 semana',
+      formaFarmaceutica: 'Cápsula',
+      expected: 42,
+    },
+    {
+      dosis: '5 ml',
+      frecuencia: '3 veces al día',
+      duracion: '10 días',
+      formaFarmaceutica: 'Solución oral',
+      expected: 150,
+    },
+    {
+      dosis: '1 ampolla',
+      frecuencia: 'cada 24 horas',
+      duracion: '5 días',
+      formaFarmaceutica: 'Ampolla inyectable',
+      expected: 5,
+    },
+  ])('calculates explicit compatible regimens %#', ({ expected, ...fields }) => {
+    expect(calculateMedicationQuantity({ ...medication, ...fields })).toBe(
+      expected,
+    );
+  });
+
+  it.each([
+    { dosis: '500 mg' },
+    { dosis: '5 ml', formaFarmaceutica: 'Tableta' },
+    { dosis: '1 ampolla', formaFarmaceutica: 'Solución oral' },
+    { frecuencia: 'cada 5 horas' },
+    { observaciones: 'Según necesidad' },
+  ])('does not calculate ambiguous or incompatible regimens %#', (fields) => {
+    expect(calculateMedicationQuantity({ ...medication, ...fields })).toBeUndefined();
+  });
+
   it.each(['30', '30 días', ' 30 '])(
     'interprets duration %s as days without changing input',
     (duracion) => {
