@@ -16,6 +16,13 @@ import {
 } from '../generated/prisma/client';
 
 export class CreateMedicationDataDto {
+  /** Código IUM ya verificado por el catálogo oficial, si fue seleccionado. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber()
+  @Min(1)
+  catalogoIumId?: number;
+
   @IsString()
   @IsNotEmpty()
   nombre!: string;

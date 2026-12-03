@@ -9,6 +9,31 @@ import { receiptSnapshot } from '../dispensations/receipt-snapshot';
 import { PrismaService } from '../prisma/prisma.service';
 import { effectiveRoles } from '../auth/authorization.policy';
 import type { Prisma } from '../generated/prisma/client';
+import { matchesPharmacologicalIdentity } from '../catalogs/pharmacological-identity';
+
+type ClinicalMedicationReference = {
+  medicamentoId?: number | null;
+  catalogoIumId?: number | null;
+  medicamento: string;
+  concentracion?: string | null;
+  formaFarmaceutica?: string | null;
+  viaAdministracion?: string | null;
+};
+
+export type ClinicalMedicationResolution =
+  | {
+      estado: 'RESUELTO';
+      medicamento: {
+        id: number;
+        nombre: string;
+        concentracion: string;
+        formaFarmaceutica: string;
+        viaAdministracion: string | null;
+        catalogoIumId: number | null;
+      };
+    }
+  | { estado: 'SIN_ASOCIACION' }
+  | { estado: 'AMBIGUO' };
 
 @Injectable()
 export class DispensationsRepository {
@@ -154,24 +179,111 @@ export class DispensationsRepository {
     });
   }
 
-  findClinicalMedication(
-    medicamento: string,
+  /**
+   * Relaciona una formulación con el medicamento de inventario sin depender
+   * de coincidencias literales frágiles. Para registros históricos solo se
+   * acepta una identidad farmacológica única y verificable.
+   */
+  async resolveClinicalMedication(
+    reference: ClinicalMedicationReference,
+    tx?: Prisma.TransactionClient,
+  ): Promise<ClinicalMedicationResolution> {
+    const client = tx ?? this.prisma;
+    const candidates = new Map<
+      number,
+      {
+        id: number;
+        nombre: string;
+        concentracion: string;
+        formaFarmaceutica: string;
+        viaAdministracion: string | null;
+        catalogoIumId: number | null;
+      }
+    >();
+    const addIfMatching = (medication: {
+      id: number;
+      nombre: string;
+      concentracion: string;
+      formaFarmaceutica: string;
+      viaAdministracion: string | null;
+      catalogoIumId: number | null;
+    } | null) => {
+      if (
+        medication &&
+        matchesPharmacologicalIdentity(
+          {
+            nombre: reference.medicamento,
+            concentracion: reference.concentracion,
+            formaFarmaceutica: reference.formaFarmaceutica,
+            viaAdministracion: reference.viaAdministracion,
+          },
+          medication,
+        )
+      ) {
+        candidates.set(medication.id, medication);
+      }
+    };
 
-    concentracion: string | null,
+    if (reference.medicamentoId) {
+      addIfMatching(
+        await client.medicamento.findFirst({
+          where: { id: reference.medicamentoId, activo: true },
+          select: {
+            id: true,
+            nombre: true,
+            concentracion: true,
+            formaFarmaceutica: true,
+            viaAdministracion: true,
+            catalogoIumId: true,
+          },
+        }),
+      );
 
-    formaFarmaceutica: string | null,
-  ) {
-    return this.prisma.medicamento.findFirst({
-      where: {
-        nombre: medicamento,
+      if (candidates.size === 1) {
+        return { estado: 'RESUELTO', medicamento: [...candidates.values()][0] };
+      }
 
-        concentracion: concentracion ?? '',
+      // Un identificador interno persistido no puede degradarse a una
+      // coincidencia histórica distinta: evita que un detalle manipulado o
+      // desactualizado se dispense contra otro medicamento.
+      return { estado: 'SIN_ASOCIACION' };
+    }
 
-        formaFarmaceutica: formaFarmaceutica ?? '',
+    if (reference.catalogoIumId) {
+      const linked = await client.medicamento.findMany({
+        where: { activo: true, catalogoIumId: reference.catalogoIumId },
+        select: {
+          id: true,
+          nombre: true,
+          concentracion: true,
+          formaFarmaceutica: true,
+          viaAdministracion: true,
+          catalogoIumId: true,
+        },
+      });
+      linked.forEach(addIfMatching);
+    }
 
-        activo: true,
-      },
-    });
+    if (!candidates.size) {
+      const historicalCandidates = await client.medicamento.findMany({
+        where: { activo: true },
+        select: {
+          id: true,
+          nombre: true,
+          concentracion: true,
+          formaFarmaceutica: true,
+          viaAdministracion: true,
+          catalogoIumId: true,
+        },
+      });
+      historicalCandidates.forEach(addIfMatching);
+    }
+
+    if (candidates.size === 1) {
+      return { estado: 'RESUELTO', medicamento: [...candidates.values()][0] };
+    }
+
+    return candidates.size ? { estado: 'AMBIGUO' } : { estado: 'SIN_ASOCIACION' };
   }
 
   findDispensableStock(
@@ -417,21 +529,11 @@ export class DispensationsRepository {
 
         // Verificar correspondencia con catálogo clínico.
 
-        const medicamento = await tx.medicamento.findFirst({
-          where: {
-            id: medicamentoId,
+        const resolution = await this.resolveClinicalMedication(detalle, tx);
+        const medicamento =
+          resolution.estado === 'RESUELTO' ? resolution.medicamento : null;
 
-            nombre: detalle.medicamento,
-
-            concentracion: detalle.concentracion ?? '',
-
-            formaFarmaceutica: detalle.formaFarmaceutica ?? '',
-
-            activo: true,
-          },
-        });
-
-        if (!medicamento) {
+        if (!medicamento || medicamento.id !== medicamentoId) {
           throw new BadRequestException(
             'El medicamento no corresponde a la formulación o está inactivo',
           );

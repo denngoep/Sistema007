@@ -33,6 +33,36 @@ export class DispensationsService {
     return fin;
   }
 
+  private async resolveDispensableMedication(detail: {
+    medicamentoId?: number | null;
+    catalogoIumId?: number | null;
+    medicamento: string;
+    concentracion?: string | null;
+    formaFarmaceutica?: string | null;
+    viaAdministracion?: string | null;
+  }) {
+    const resolution =
+      await this.dispensationsRepository.resolveClinicalMedication(detail);
+
+    if (resolution.estado === 'AMBIGUO') {
+      throw new ConflictException({
+        codigo: 'ASOCIACION_FARMACOLOGICA_AMBIGUA',
+        mensaje:
+          'La formulación coincide con más de un medicamento clínico. Verifique la asociación farmacológica antes de dispensar.',
+      });
+    }
+
+    if (resolution.estado !== 'RESUELTO') {
+      throw new NotFoundException({
+        codigo: 'MEDICAMENTO_SIN_ASOCIACION_FARMACOLOGICA',
+        mensaje:
+          'El medicamento formulado no tiene una asociación farmacológica verificable con inventario.',
+      });
+    }
+
+    return resolution.medicamento;
+  }
+
   async searchPatientsForDispensation(filters: SearchDispensationDto) {
     const normalized = {
       numeroDocumento: filters.numeroDocumento?.trim(),
@@ -373,20 +403,7 @@ export class DispensationsService {
       });
     }
 
-    const medicamento =
-      await this.dispensationsRepository.findClinicalMedication(
-        detalle.medicamento,
-
-        detalle.concentracion,
-
-        detalle.formaFarmaceutica,
-      );
-
-    if (!medicamento) {
-      throw new NotFoundException(
-        'El medicamento formulado no se encuentra asociado al catálogo clínico',
-      );
-    }
+    const medicamento = await this.resolveDispensableMedication(detalle);
 
     const periodoAnio = ahora.getFullYear();
 
@@ -631,20 +648,7 @@ export class DispensationsService {
       );
     }
 
-    const medicamento =
-      await this.dispensationsRepository.findClinicalMedication(
-        detalle.medicamento,
-
-        detalle.concentracion,
-
-        detalle.formaFarmaceutica,
-      );
-
-    if (!medicamento) {
-      throw new NotFoundException(
-        'El medicamento no se encuentra asociado al catálogo clínico',
-      );
-    }
+    const medicamento = await this.resolveDispensableMedication(detalle);
 
     const usuario = await this.dispensationsRepository.findUserById(usuarioId);
 

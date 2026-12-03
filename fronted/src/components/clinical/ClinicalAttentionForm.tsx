@@ -201,6 +201,11 @@ function ClinicalAttentionForm({
   const [selectedMedication, setSelectedMedication] =
     useState<CatalogMedication | null>(null);
 
+  const [medicationSource, setMedicationSource] = useState<{
+    medicamentoId?: number;
+    catalogoIumId?: number;
+  }>({});
+
   const [manualMedication, setManualMedication] = useState(false);
 
   const [medications, setMedications] = useState<FormulationMedication[]>([]);
@@ -373,6 +378,10 @@ function ClinicalAttentionForm({
     setQuantityManuallyEdited(false);
     setUsesStructuredRegimen(true);
     setStructuredRegimen(emptyStructuredRegimen());
+    setMedicationSource({
+      medicamentoId: medication.medicamentoId ?? undefined,
+      catalogoIumId: medication.catalogoIumId ?? undefined,
+    });
 
     setMedicationDraft({
       ...emptyMedication(),
@@ -477,6 +486,7 @@ function ClinicalAttentionForm({
     setUsesStructuredRegimen(true);
     setQuantityManuallyEdited(false);
     setSelectedMedication(null);
+    setMedicationSource({});
     setManualMedication(false);
     setEditingMedicationIndex(null);
     setMedicationError("");
@@ -523,6 +533,7 @@ function ClinicalAttentionForm({
     }
 
     const medication: FormulationMedication = {
+      ...medicationSource,
       medicamento: medicationDraft.medicamento.trim(),
       concentracion: medicationDraft.concentracion.trim() || undefined,
       formaFarmaceutica: medicationDraft.formaFarmaceutica.trim() || undefined,
@@ -570,6 +581,10 @@ function ClinicalAttentionForm({
     const medication = medications[index];
 
     setSelectedMedication(null);
+    setMedicationSource({
+      medicamentoId: medication.medicamentoId,
+      catalogoIumId: medication.catalogoIumId,
+    });
     setManualMedication(true);
     setEditingMedicationIndex(index);
     setMedicationError("");

@@ -411,6 +411,8 @@ model Formulacion {
 model DetalleFormulacion {
   id                Int     @id @default(autoincrement())
   formulacionId     Int
+  medicamentoId     Int?
+  catalogoIumId     Int?
   medicamento       String
   concentracion     String?
   formaFarmaceutica String?
@@ -423,7 +425,13 @@ model DetalleFormulacion {
 
   formulacion Formulacion @relation(fields: [formulacionId], references: [id], onDelete: Cascade)
 
+  medicamentoClinico Medicamento? @relation("DetalleFormulacionMedicamento", fields: [medicamentoId], references: [id])
+  catalogoIum         CatalogoMedicamentosIUM? @relation("DetalleFormulacionCatalogoIum", fields: [catalogoIumId], references: [id])
+
   detallesDispensacion DetalleDispensacion[]
+
+  @@index([medicamentoId])
+  @@index([catalogoIumId])
 
   @@map("detalles_formulacion")
 }
@@ -434,13 +442,17 @@ model Medicamento {
   concentracion     String
   formaFarmaceutica String
   viaAdministracion String?
+  catalogoIumId     Int?
   activo            Boolean  @default(true)
   createdAt         DateTime @default(now())
   updatedAt         DateTime @updatedAt
 
   productos ProductoInventario[]
+  detallesFormulacion DetalleFormulacion[] @relation("DetalleFormulacionMedicamento")
+  catalogoIum CatalogoMedicamentosIUM? @relation("MedicamentoCatalogoIum", fields: [catalogoIumId], references: [id])
 
   @@unique([nombre, concentracion, formaFarmaceutica])
+  @@index([catalogoIumId])
   @@map("medicamentos")
 }
 
@@ -1124,6 +1136,9 @@ model CatalogoMedicamentosIUM {
   fuente                     String   @default("SISPRO") @db.VarChar(191)
   createdAt                  DateTime @default(now())
   updatedAt                  DateTime @updatedAt
+
+  medicamentosClinicos Medicamento[] @relation("MedicamentoCatalogoIum")
+  detallesFormulacion DetalleFormulacion[] @relation("DetalleFormulacionCatalogoIum")
 
   @@index([principioActivo(length: 191)])
   @@index([formaFarmaceutica])

@@ -13,6 +13,20 @@ import {
 import { Type } from 'class-transformer';
 
 export class CreateFormulationDetailDto {
+  /** Medicamento interno elegido explícitamente desde el catálogo clínico. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  medicamentoId?: number;
+
+  /** Registro IUM seleccionado; conserva la trazabilidad con SISPRO. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  catalogoIumId?: number;
+
   @IsString()
   @IsNotEmpty()
   @Matches(/\S/, { message: 'El medicamento es obligatorio' })

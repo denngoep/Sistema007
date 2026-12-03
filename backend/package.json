@@ -20,7 +20,8 @@
     "test:cov": "jest --coverage",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "jest --config ./test/jest-e2e.json",
-    "import:ium": "nest build && node dist/scripts/import-ium.js"
+    "import:ium": "nest build && node dist/scripts/import-ium.js",
+    "audit:ium-links": "nest build && node dist/scripts/link-ium-medications.js"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.1",

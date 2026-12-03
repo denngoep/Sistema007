@@ -104,6 +104,7 @@ export interface CreateInventorySupplier {
 }
 
 export interface CreateInventoryMedication {
+  catalogoIumId?: number;
   nombre: string;
   concentracion: string;
   formaFarmaceutica: string;

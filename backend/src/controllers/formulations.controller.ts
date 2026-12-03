@@ -269,12 +269,16 @@ export class FormulationsController {
     const medicamentos = [
       ...medicamentosInternos.map((medicamento) => ({
         ...medicamento,
+        medicamentoId: medicamento.id,
+        catalogoIumId: null,
         origen: 'INTERNO' as const,
         codigoIumNivelI: null,
         presentacionFuente: null,
       })),
       ...medicamentosIum.map((medicamento) => ({
         id: medicamento.id,
+        medicamentoId: null,
+        catalogoIumId: medicamento.id,
         nombre:
           medicamento.principioActivo ??
           medicamento.presentacionFuente ??

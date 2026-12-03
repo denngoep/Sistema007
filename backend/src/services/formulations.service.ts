@@ -10,12 +10,131 @@ import { CreateFormulationDto } from '../dto/create-formulation.dto';
 import { CreatePatientDiagnosisDto } from '../dto/create-patient-diagnosis.dto';
 import { FormulationsRepository } from '../repositories/formulations.repository';
 import { validateMedication } from '../formulations/medication-validation';
+import {
+  matchesPharmacologicalIdentity,
+  normalizeConcentration,
+  normalizePharmaceuticalForm,
+  normalizePharmacologicalText,
+} from '../catalogs/pharmacological-identity';
+import { CreateFormulationDetailDto } from '../dto/create-formulation.dto';
 
 @Injectable()
 export class FormulationsService {
   constructor(
     private readonly formulationsRepository: FormulationsRepository,
   ) {}
+
+  private async resolveMedicationReferences(
+    detail: CreateFormulationDetailDto,
+    tx?: Prisma.TransactionClient,
+  ) {
+    let medicamentoId = detail.medicamentoId;
+    let catalogoIumId = detail.catalogoIumId;
+
+    if (medicamentoId) {
+      const medication = await this.formulationsRepository.findMedicationById(
+        medicamentoId,
+        tx,
+      );
+      if (!medication) {
+        throw new BadRequestException(
+          'El medicamento clínico seleccionado no existe o se encuentra inactivo',
+        );
+      }
+
+      if (
+        !matchesPharmacologicalIdentity(
+          {
+            nombre: detail.medicamento,
+            concentracion: detail.concentracion,
+            formaFarmaceutica: detail.formaFarmaceutica,
+            viaAdministracion: detail.viaAdministracion,
+          },
+          medication,
+        )
+      ) {
+        throw new BadRequestException(
+          'Los datos farmacológicos no corresponden al medicamento clínico seleccionado',
+        );
+      }
+
+      if (
+        catalogoIumId &&
+        medication.catalogoIumId &&
+        medication.catalogoIumId !== catalogoIumId
+      ) {
+        throw new BadRequestException(
+          'El medicamento clínico y el registro IUM seleccionado no corresponden entre sí',
+        );
+      }
+
+      catalogoIumId ??= medication.catalogoIumId ?? undefined;
+    }
+
+    if (catalogoIumId) {
+      const catalog =
+        await this.formulationsRepository.findCatalogMedicationIumById(
+          catalogoIumId,
+          tx,
+        );
+      if (!catalog) {
+        throw new BadRequestException(
+          'El registro IUM seleccionado no existe o se encuentra inactivo',
+        );
+      }
+
+      // Solo se verifican los campos que SISPRO declara de manera explícita.
+      // Los campos ambiguos siguen requiriendo confirmación médica en la UI y
+      // nunca se completan ni corrigen automáticamente en el backend.
+      if (
+        catalog.principioActivo &&
+        normalizePharmacologicalText(catalog.principioActivo) !==
+          normalizePharmacologicalText(detail.medicamento)
+      ) {
+        throw new BadRequestException(
+          'El medicamento no corresponde al registro IUM seleccionado',
+        );
+      }
+
+      if (
+        catalog.concentracion &&
+        normalizeConcentration(
+          catalog.concentracion,
+          catalog.formaFarmaceutica,
+        ) !==
+          normalizeConcentration(
+            detail.concentracion,
+            detail.formaFarmaceutica,
+          )
+      ) {
+        throw new BadRequestException(
+          'La concentración no corresponde al registro IUM seleccionado',
+        );
+      }
+
+      if (
+        catalog.formaFarmaceutica &&
+        normalizePharmaceuticalForm(catalog.formaFarmaceutica) !==
+          normalizePharmaceuticalForm(detail.formaFarmaceutica)
+      ) {
+        throw new BadRequestException(
+          'La forma farmacéutica no corresponde al registro IUM seleccionado',
+        );
+      }
+
+      if (
+        catalog.viaAdministracion &&
+        normalizePharmacologicalText(catalog.viaAdministracion) !==
+          normalizePharmacologicalText(detail.viaAdministracion)
+      ) {
+        throw new BadRequestException(
+          'La vía de administración no corresponde al registro IUM seleccionado',
+        );
+      }
+    }
+
+    return { ...detail, medicamentoId, catalogoIumId };
+  }
 
   // VALIDAR DIAGNÓSTICO CONTRA EL CATÁLOGO OFICIAL CIE-10
 
@@ -200,8 +319,14 @@ export class FormulationsService {
       }
     }
 
+    const medications = await Promise.all(
+      createFormulationDto.medicamentos.map((detail) =>
+        this.resolveMedicationReferences(detail, tx),
+      ),
+    );
+
     const formulation = await this.formulationsRepository.create(
-      createFormulationDto,
+      { ...createFormulationDto, medicamentos: medications },
       tx,
     );
 

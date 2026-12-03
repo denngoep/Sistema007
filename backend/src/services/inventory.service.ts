@@ -5,6 +5,9 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import {
+  matchesPharmacologicalIdentity,
+} from '../catalogs/pharmacological-identity';
 
 import { CreateInventoryProductDto } from '../dto/create-inventory-product.dto';
 import { CreateInventorySupplierDto } from '../dto/create-inventory-supplier.dto';
@@ -245,11 +248,65 @@ export class InventoryService {
 
       const medicationData = createInventoryProductDto.medicamento;
 
-      let medication = await this.inventoryRepository.findMedication(
-        medicationData.nombre,
-        medicationData.concentracion,
-        medicationData.formaFarmaceutica,
+      const requestedIdentity = {
+        nombre: medicationData.nombre,
+        concentracion: medicationData.concentracion,
+        formaFarmaceutica: medicationData.formaFarmaceutica,
+        viaAdministracion: medicationData.viaAdministracion,
+      };
+
+      const [catalogCandidates, medicationCandidates] = await Promise.all([
+        this.inventoryRepository.findActiveIumCandidates(),
+        this.inventoryRepository.findMedicationCandidates(),
+      ]);
+
+      const selectedCatalog = medicationData.catalogoIumId
+        ? catalogCandidates.find((item) => item.id === medicationData.catalogoIumId)
+        : undefined;
+      const equivalentCatalogs = (selectedCatalog
+        ? [selectedCatalog]
+        : catalogCandidates.filter((item) =>
+            matchesPharmacologicalIdentity(requestedIdentity, {
+              nombre: item.principioActivo,
+              concentracion: item.concentracion,
+              formaFarmaceutica: item.formaFarmaceutica,
+              viaAdministracion: item.viaAdministracion,
+            }),
+          )
+      ).filter((item) =>
+        matchesPharmacologicalIdentity(requestedIdentity, {
+          nombre: item.principioActivo,
+          concentracion: item.concentracion,
+          formaFarmaceutica: item.formaFarmaceutica,
+          viaAdministracion: item.viaAdministracion,
+        }),
       );
+
+      if (medicationData.catalogoIumId && !selectedCatalog) {
+        throw new BadRequestException(
+          'El registro IUM seleccionado no existe, está inactivo o no coincide con el medicamento',
+        );
+      }
+
+      if (equivalentCatalogs.length > 1) {
+        throw new BadRequestException(
+          'La asociación con IUM es ambigua. Verifique concentración y forma farmacéutica antes de crear el producto',
+        );
+      }
+
+      const catalogoIumId = equivalentCatalogs[0]?.id;
+
+      const matchingMedications = medicationCandidates.filter((item) =>
+        matchesPharmacologicalIdentity(requestedIdentity, item),
+      );
+
+      if (matchingMedications.length > 1) {
+        throw new BadRequestException(
+          'Existen varios medicamentos clínicos equivalentes. Corrija el catálogo antes de asociar un producto nuevo',
+        );
+      }
+
+      let medication = matchingMedications[0];
 
       if (!medication) {
         medication = await this.inventoryRepository.createMedication({
@@ -257,7 +314,20 @@ export class InventoryService {
           concentracion: medicationData.concentracion,
           formaFarmaceutica: medicationData.formaFarmaceutica,
           viaAdministracion: medicationData.viaAdministracion,
+          catalogoIumId,
         });
+      } else if (catalogoIumId && !medication.catalogoIumId) {
+        medication = await this.inventoryRepository.updateMedicationCatalogLink(
+          medication.id,
+          catalogoIumId,
+        );
+      } else if (
+        catalogoIumId &&
+        medication.catalogoIumId !== catalogoIumId
+      ) {
+        throw new BadRequestException(
+          'El medicamento clínico existente está asociado a un IUM diferente',
+        );
       }
 
       medicamentoId = medication.id;

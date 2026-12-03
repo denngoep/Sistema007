@@ -148,11 +148,31 @@ export class InventoryRepository {
     });
   }
 
+  findMedicationCandidates() {
+    return this.prisma.medicamento.findMany({
+      where: { activo: true },
+    });
+  }
+
+  findActiveIumCandidates() {
+    return this.prisma.catalogoMedicamentosIUM.findMany({
+      where: { activo: true },
+    });
+  }
+
+  updateMedicationCatalogLink(medicamentoId: number, catalogoIumId: number) {
+    return this.prisma.medicamento.update({
+      where: { id: medicamentoId },
+      data: { catalogoIumId },
+    });
+  }
+
   createMedication(data: {
     nombre: string;
     concentracion: string;
     formaFarmaceutica: string;
     viaAdministracion?: string;
+    catalogoIumId?: number;
   }) {
     return this.prisma.medicamento.create({ data });
   }

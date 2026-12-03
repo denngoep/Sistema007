@@ -1,4 +1,6 @@
 export interface FormulationMedication {
+  medicamentoId?: number;
+  catalogoIumId?: number;
   medicamento: string;
   concentracion?: string;
   formaFarmaceutica?: string;
@@ -40,6 +42,8 @@ export interface CatalogDiagnosesResponse {
 
 export interface CatalogMedication {
   id: number;
+  medicamentoId: number | null;
+  catalogoIumId: number | null;
   nombre: string;
   concentracion: string | null;
   formaFarmaceutica: string | null;

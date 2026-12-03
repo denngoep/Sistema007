@@ -40,6 +40,19 @@ export class FormulationsRepository {
     });
   }
 
+  findMedicationById(id: number, tx?: Prisma.TransactionClient) {
+    return (tx ?? this.prisma).medicamento.findFirst({
+      where: { id, activo: true },
+      include: { catalogoIum: true },
+    });
+  }
+
+  findCatalogMedicationIumById(id: number, tx?: Prisma.TransactionClient) {
+    return (tx ?? this.prisma).catalogoMedicamentosIUM.findFirst({
+      where: { id, activo: true },
+    });
+  }
+
   // CONSULTAR ATENCIÓN CLÍNICA
 
   findClinicalCareById(
@@ -280,6 +293,10 @@ export class FormulationsRepository {
 
         medicamentos: {
           create: createFormulationDto.medicamentos.map((medicamento) => ({
+            medicamentoId: medicamento.medicamentoId,
+
+            catalogoIumId: medicamento.catalogoIumId,
+
             medicamento: medicamento.medicamento,
 
             concentracion: medicamento.concentracion,
