@@ -853,6 +853,52 @@ html[data-theme="dark"]
     box-shadow: 10px 0 24px rgba(3, 22, 41, 0.2);
   }
 
+  /* El botón superior abre un cajón completo en móvil; el contenido queda
+     sobre el área de trabajo sin alterar el ancho de la página. */
+  .module-layout--mobile-expanded .module-navigation {
+    width: min(220px, calc(100vw - 40px));
+    min-width: min(220px, calc(100vw - 40px));
+    box-shadow: 12px 0 28px rgba(3, 22, 41, 0.24);
+  }
+
+  .module-layout--mobile-expanded .module-navigation__brand {
+    justify-content: flex-start;
+    padding-inline: 13px;
+  }
+
+  .module-layout--mobile-expanded
+    .module-navigation__brand
+    > span:not(.module-navigation__mark),
+  .module-layout--mobile-expanded
+    .module-navigation__group-toggle
+    > span:not(.module-navigation__icon),
+  .module-layout--mobile-expanded .module-navigation__chevron {
+    display: initial;
+  }
+
+  .module-layout--mobile-expanded .module-navigation__link,
+  .module-layout--mobile-expanded .module-navigation__group-toggle,
+  .module-layout--mobile-expanded .module-navigation__logout {
+    justify-content: flex-start;
+    padding-inline: 12px;
+    font-size: 13px;
+  }
+
+  .module-layout--mobile-expanded .module-navigation__logout {
+    width: calc(100% - 22px);
+    margin-inline: 11px;
+  }
+
+  .module-layout--mobile-expanded .module-navigation__subitems {
+    position: static;
+    margin: 5px 0 8px 23px;
+    padding: 0 0 0 10px;
+    overflow: visible;
+    border-left: 1px solid var(--nav-border);
+    background: transparent;
+    box-shadow: none;
+  }
+
   .module-navigation__sublink {
     min-height: 42px;
     padding: 10px 12px;

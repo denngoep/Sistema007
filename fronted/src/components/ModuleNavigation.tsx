@@ -243,6 +243,10 @@ export default function ModuleNavigation({
   const [collapsed, setCollapsed] = useState(
     () => localStorage.getItem("s007-nav-collapsed") === "true",
   );
+  const [isNarrowViewport, setIsNarrowViewport] = useState(
+    () => window.matchMedia("(max-width: 760px)").matches,
+  );
+  const [compactSubmenu, setCompactSubmenu] = useState<string | null>(null);
 
   const [permissions, setPermissions] = useState({
     canManageUsers: false,
@@ -285,6 +289,16 @@ export default function ModuleNavigation({
       ),
     [],
   );
+
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 760px)");
+    const updateViewport = () => setIsNarrowViewport(media.matches);
+
+    updateViewport();
+    media.addEventListener("change", updateViewport);
+
+    return () => media.removeEventListener("change", updateViewport);
+  }, []);
 
   // ============================================
   // MÓDULOS Y PERMISOS
@@ -498,9 +512,14 @@ export default function ModuleNavigation({
 
   const [title, subtitle] = titleForPath(location.pathname, location.search);
 
-  const isOpen = (id: string) =>
-    !collapsed &&
-    (opened.route === routeKey ? opened.group === id : activeGroup === id);
+  const isOpen = (id: string) => {
+    if (isNarrowViewport && collapsed) {
+      return compactSubmenu === id;
+    }
+
+    return !collapsed &&
+      (opened.route === routeKey ? opened.group === id : activeGroup === id);
+  };
 
   const hasExpandedGroup = groups.some((group) => group.show && isOpen(group.id));
 
@@ -512,9 +531,17 @@ export default function ModuleNavigation({
 
       return next;
     });
+    setCompactSubmenu(null);
   };
 
   const toggleGroup = (groupId: string) => {
+    if (isNarrowViewport && collapsed) {
+      setCompactSubmenu((current) =>
+        current === groupId ? null : groupId,
+      );
+      return;
+    }
+
     if (collapsed) {
       localStorage.setItem("s007-nav-collapsed", "false");
 
@@ -528,10 +555,18 @@ export default function ModuleNavigation({
       return;
     }
 
+    setCompactSubmenu(null);
+
     setOpened({
       route: routeKey,
       group: isOpen(groupId) ? null : groupId,
     });
+  };
+
+  const closeCompactSubmenu = () => {
+    if (isNarrowViewport) {
+      setCompactSubmenu(null);
+    }
   };
 
   const logout = () => {
@@ -547,7 +582,11 @@ export default function ModuleNavigation({
 
   return (
     <div
-      className={`module-layout ${collapsed ? "module-layout--collapsed" : ""}`}
+      className={`module-layout ${collapsed ? "module-layout--collapsed" : ""} ${
+        isNarrowViewport && !collapsed
+          ? "module-layout--mobile-expanded"
+          : ""
+      }`}
     >
       <aside className="module-navigation" aria-label="Navegación principal">
         <div className="module-navigation__brand">
@@ -572,6 +611,7 @@ export default function ModuleNavigation({
           <NavLink
             to="/dashboard"
             title="Inicio"
+            onClick={closeCompactSubmenu}
             className={({ isActive }) =>
               `module-navigation__link ${isActive ? "active" : ""}`
             }
@@ -600,6 +640,7 @@ export default function ModuleNavigation({
                     className="module-navigation__group-toggle"
                     onClick={() => toggleGroup(group.id)}
                     aria-expanded={isOpen(group.id)}
+                    aria-label={collapsed ? `${group.label}: abrir submódulos` : group.label}
                     title={group.label}
                   >
                     <span className="module-navigation__icon">
@@ -627,6 +668,7 @@ export default function ModuleNavigation({
                             key={item.to}
                             to={item.to}
                             title={item.label}
+                            onClick={closeCompactSubmenu}
                             className={() =>
                               `module-navigation__sublink ${
                                 itemIsActive(item, location) ? "active" : ""
