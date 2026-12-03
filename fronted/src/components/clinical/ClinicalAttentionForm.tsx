@@ -24,6 +24,7 @@ import type {
 
 import {
   calculateMedicationQuantity,
+  parseStructuredMedicationRegimen,
   validateMedication,
 } from "../../validation/medication-validation";
 import { canRegisterClinicalAttention } from "../../validation/clinical-access";
@@ -58,6 +59,15 @@ interface MedicationDraft {
   observaciones: string;
 }
 
+interface StructuredRegimenDraft {
+  dosisValor: string;
+  dosisUnidad: string;
+  frecuenciaValor: string;
+  frecuenciaUnidad: string;
+  duracionValor: string;
+  duracionUnidad: string;
+}
+
 const tabs: { id: ClinicalTab; label: string }[] = [
   { id: "valuation", label: "Valoración clínica" },
   { id: "vitals", label: "Signos vitales" },
@@ -76,6 +86,32 @@ const emptyMedication = (): MedicationDraft => ({
   cantidad: "",
   viaAdministracion: "",
   observaciones: "",
+});
+
+const emptyStructuredRegimen = (): StructuredRegimenDraft => ({
+  dosisValor: "",
+  dosisUnidad: "mg",
+  frecuenciaValor: "",
+  frecuenciaUnidad: "horas",
+  duracionValor: "",
+  duracionUnidad: "días",
+});
+
+const formatStructuredRegimen = (
+  regimen: StructuredRegimenDraft,
+): Pick<MedicationDraft, "dosis" | "frecuencia" | "duracion"> => ({
+  dosis:
+    regimen.dosisValor.trim() && regimen.dosisUnidad
+      ? `${regimen.dosisValor.trim()} ${regimen.dosisUnidad}`
+      : "",
+  frecuencia:
+    regimen.frecuenciaValor.trim() && regimen.frecuenciaUnidad
+      ? `cada ${regimen.frecuenciaValor.trim()} ${regimen.frecuenciaUnidad}`
+      : "",
+  duracion:
+    regimen.duracionValor.trim() && regimen.duracionUnidad
+      ? `${regimen.duracionValor.trim()} ${regimen.duracionUnidad}`
+      : "",
 });
 
 const normalizeCode = (code?: string | null) =>
@@ -156,6 +192,9 @@ function ClinicalAttentionForm({
 
   const [medicationDraft, setMedicationDraft] =
     useState<MedicationDraft>(emptyMedication);
+  const [structuredRegimen, setStructuredRegimen] =
+    useState<StructuredRegimenDraft>(emptyStructuredRegimen);
+  const [usesStructuredRegimen, setUsesStructuredRegimen] = useState(true);
   const [quantityManuallyEdited, setQuantityManuallyEdited] =
     useState(false);
 
@@ -332,6 +371,8 @@ function ClinicalAttentionForm({
     setSelectedMedication(medication);
     setManualMedication(false);
     setQuantityManuallyEdited(false);
+    setUsesStructuredRegimen(true);
+    setStructuredRegimen(emptyStructuredRegimen());
 
     setMedicationDraft({
       ...emptyMedication(),
@@ -375,12 +416,45 @@ function ClinicalAttentionForm({
         "dosis",
         "frecuencia",
         "duracion",
+        "concentracion",
         "formaFarmaceutica",
         "observaciones",
       ].includes(field)
         ? { ...next, cantidad: "" }
         : next;
     });
+  };
+
+  const updateStructuredRegimen = (
+    field: keyof StructuredRegimenDraft,
+    value: string,
+  ) => {
+    setStructuredRegimen((current) => {
+      const nextRegimen = { ...current, [field]: value };
+      const formatted = formatStructuredRegimen(nextRegimen);
+
+      setMedicationDraft((currentMedication) => {
+        const nextMedication = { ...currentMedication, ...formatted };
+        if (quantityManuallyEdited) return nextMedication;
+
+        const calculated = calculateMedicationQuantity(
+          nextMedication,
+          indicaciones,
+        );
+        return {
+          ...nextMedication,
+          cantidad: calculated === undefined ? "" : String(calculated),
+        };
+      });
+
+      return nextRegimen;
+    });
+  };
+
+  const useStructuredRegimen = () => {
+    const parsed = parseStructuredMedicationRegimen(medicationDraft);
+    setUsesStructuredRegimen(true);
+    setStructuredRegimen(parsed ?? emptyStructuredRegimen());
   };
 
   const updateIndicaciones = (value: string) => {
@@ -399,6 +473,8 @@ function ClinicalAttentionForm({
 
   const resetMedicationDraft = () => {
     setMedicationDraft(emptyMedication());
+    setStructuredRegimen(emptyStructuredRegimen());
+    setUsesStructuredRegimen(true);
     setQuantityManuallyEdited(false);
     setSelectedMedication(null);
     setManualMedication(false);
@@ -500,6 +576,9 @@ function ClinicalAttentionForm({
     setMedicationSearch("");
     setMedicationResults([]);
     setQuantityManuallyEdited(true);
+    const parsedRegimen = parseStructuredMedicationRegimen(medication);
+    setUsesStructuredRegimen(Boolean(parsedRegimen));
+    setStructuredRegimen(parsedRegimen ?? emptyStructuredRegimen());
 
     setMedicationDraft({
       medicamento: medication.medicamento,
@@ -1393,22 +1472,6 @@ function ClinicalAttentionForm({
                             key: "viaAdministracion",
                             label: "Vía de administración",
                           },
-                          {
-                            key: "dosis",
-                            label: "Dosis *",
-                          },
-                          {
-                            key: "frecuencia",
-                            label: "Frecuencia *",
-                          },
-                          {
-                            key: "duracion",
-                            label: "Duración *",
-                          },
-                          {
-                            key: "cantidad",
-                            label: "Cantidad total *",
-                          },
                         ].map((field) => (
                           <label className="medical-field" key={field.key}>
                             {field.label}
@@ -1426,7 +1489,15 @@ function ClinicalAttentionForm({
                                   "medicamento",
                                   "concentracion",
                                   "formaFarmaceutica",
-                                ].includes(field.key)
+                                ].includes(field.key) &&
+                                !(
+                                  selectedMedication?.origen === "IUM_SISPRO" &&
+                                  selectedMedication.camposPendientesConfirmacion?.includes(
+                                    field.key === "medicamento"
+                                      ? "principioActivo"
+                                      : field.key,
+                                  )
+                                )
                               }
                               value={
                                 medicationDraft[
@@ -1442,6 +1513,171 @@ function ClinicalAttentionForm({
                             />
                           </label>
                         ))}
+
+                        {usesStructuredRegimen ? (
+                          <>
+                            <label className="medical-field">
+                              Dosis prescrita *
+                              <span className="medical-inline-fields">
+                                <input
+                                  type="number"
+                                  min="0"
+                                  step="any"
+                                  value={structuredRegimen.dosisValor}
+                                  onChange={(event) =>
+                                    updateStructuredRegimen(
+                                      "dosisValor",
+                                      event.target.value,
+                                    )
+                                  }
+                                />
+                                <select
+                                  value={structuredRegimen.dosisUnidad}
+                                  onChange={(event) =>
+                                    updateStructuredRegimen(
+                                      "dosisUnidad",
+                                      event.target.value,
+                                    )
+                                  }
+                                >
+                                  <option value="mg">mg</option>
+                                  <option value="mcg">mcg</option>
+                                  <option value="g">g</option>
+                                  <option value="ml">ml</option>
+                                  <option value="UI">UI</option>
+                                  <option value="tabletas">Tabletas</option>
+                                  <option value="comprimidos">Comprimidos</option>
+                                  <option value="cápsulas">Cápsulas</option>
+                                  <option value="ampollas">Ampollas</option>
+                                  <option value="viales">Viales</option>
+                                </select>
+                              </span>
+                            </label>
+
+                            <label className="medical-field">
+                              Frecuencia *
+                              <span className="medical-inline-fields">
+                                <span className="medical-inline-prefix">Cada</span>
+                                <input
+                                  type="number"
+                                  min="1"
+                                  step="1"
+                                  value={structuredRegimen.frecuenciaValor}
+                                  onChange={(event) =>
+                                    updateStructuredRegimen(
+                                      "frecuenciaValor",
+                                      event.target.value,
+                                    )
+                                  }
+                                />
+                                <select
+                                  value={structuredRegimen.frecuenciaUnidad}
+                                  onChange={(event) =>
+                                    updateStructuredRegimen(
+                                      "frecuenciaUnidad",
+                                      event.target.value,
+                                    )
+                                  }
+                                >
+                                  <option value="horas">horas</option>
+                                  <option value="días">días</option>
+                                </select>
+                              </span>
+                            </label>
+
+                            <label className="medical-field">
+                              Duración del tratamiento *
+                              <span className="medical-inline-fields">
+                                <input
+                                  type="number"
+                                  min="1"
+                                  step="1"
+                                  value={structuredRegimen.duracionValor}
+                                  onChange={(event) =>
+                                    updateStructuredRegimen(
+                                      "duracionValor",
+                                      event.target.value,
+                                    )
+                                  }
+                                />
+                                <select
+                                  value={structuredRegimen.duracionUnidad}
+                                  onChange={(event) =>
+                                    updateStructuredRegimen(
+                                      "duracionUnidad",
+                                      event.target.value,
+                                    )
+                                  }
+                                >
+                                  <option value="días">días</option>
+                                  <option value="semanas">semanas</option>
+                                </select>
+                              </span>
+                            </label>
+                          </>
+                        ) : (
+                          <>
+                            {[
+                              { key: "dosis", label: "Dosis *" },
+                              { key: "frecuencia", label: "Frecuencia *" },
+                              { key: "duracion", label: "Duración *" },
+                            ].map((field) => (
+                              <label className="medical-field" key={field.key}>
+                                {field.label}
+                                <input
+                                  maxLength={191}
+                                  value={
+                                    medicationDraft[
+                                      field.key as keyof MedicationDraft
+                                    ]
+                                  }
+                                  onChange={(event) =>
+                                    updateMedicationDraft(
+                                      field.key as keyof MedicationDraft,
+                                      event.target.value,
+                                    )
+                                  }
+                                />
+                              </label>
+                            ))}
+                          </>
+                        )}
+
+                        <label className="medical-field">
+                          Cantidad total para dispensar *
+                          <input
+                            type="number"
+                            min="1"
+                            step="1"
+                            value={medicationDraft.cantidad}
+                            onChange={(event) =>
+                              updateMedicationDraft("cantidad", event.target.value)
+                            }
+                          />
+                        </label>
+
+                        <div className="medical-regimen-mode">
+                          {usesStructuredRegimen ? (
+                            <button
+                              type="button"
+                              className="medical-text-button"
+                              onClick={() => setUsesStructuredRegimen(false)}
+                            >
+                              Usar pauta libre
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              className="medical-text-button"
+                              onClick={useStructuredRegimen}
+                            >
+                              Usar pauta estructurada
+                            </button>
+                          )}
+                          <small>
+                            La vigencia de la formulación se configura por separado y no reemplaza la duración.
+                          </small>
+                        </div>
 
                         <label className="medical-field full-width">
                           Observaciones
@@ -1462,7 +1698,7 @@ function ClinicalAttentionForm({
                       <div className="medical-quantity-calculation" aria-live="polite">
                         {calculatedMedicationQuantity !== undefined ? (
                           <p className="medical-quantity-calculation__result">
-                            Cantidad calculada: {calculatedMedicationQuantity}.
+                            Cantidad total para dispensar calculada: {calculatedMedicationQuantity} unidades.
                             {quantityManuallyEdited
                               ? " Se conserva la cantidad ingresada manualmente."
                               : " Se actualiza según dosis, frecuencia y duración."}
@@ -1470,7 +1706,7 @@ function ClinicalAttentionForm({
                         ) : (
                           hasCompleteRegimen && (
                             <p className="medical-quantity-calculation__notice">
-                              Esta pauta requiere cantidad manual: no se aplican conversiones de concentración, gotas, frascos ni otras equivalencias. La vigencia no sustituye la duración.
+                              Esta pauta requiere cantidad manual: falta una concentración o presentación inequívoca, o la conversión produciría fracciones. No se redondean gotas, frascos ni otras equivalencias. La vigencia no sustituye la duración.
                             </p>
                           )
                         )}

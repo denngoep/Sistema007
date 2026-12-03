@@ -324,6 +324,30 @@ describe('Conservative arithmetic checks', () => {
       formaFarmaceutica: 'Ampolla inyectable',
       expected: 5,
     },
+    {
+      dosis: '500 mg',
+      concentracion: '500 mg/1 U',
+      formaFarmaceutica: 'Tabletas',
+      frecuencia: 'cada 8 horas',
+      duracion: '10 días',
+      expected: 30,
+    },
+    {
+      dosis: '0,5 g',
+      concentracion: '250 mg/1 tableta',
+      formaFarmaceutica: 'Tableta',
+      frecuencia: 'cada 8 horas',
+      duracion: '5 días',
+      expected: 30,
+    },
+    {
+      dosis: '100 UI',
+      concentracion: '100 UI/1 ampolla',
+      formaFarmaceutica: 'Ampolla inyectable',
+      frecuencia: 'cada 24 horas',
+      duracion: '5 días',
+      expected: 5,
+    },
   ])('calculates explicit compatible regimens %#', ({ expected, ...fields }) => {
     expect(calculateMedicationQuantity({ ...medication, ...fields })).toBe(
       expected,
@@ -334,10 +358,48 @@ describe('Conservative arithmetic checks', () => {
     { dosis: '500 mg' },
     { dosis: '5 ml', formaFarmaceutica: 'Tableta' },
     { dosis: '1 ampolla', formaFarmaceutica: 'Solución oral' },
+    {
+      dosis: '500 mg',
+      concentracion: '500 mg',
+      formaFarmaceutica: 'Tableta',
+    },
+    {
+      dosis: '500 mg',
+      concentracion: '500 mg/1 tableta',
+      formaFarmaceutica: 'Solución oral',
+    },
+    {
+      dosis: '100 UI',
+      concentracion: '100 mg/1 ampolla',
+      formaFarmaceutica: 'Ampolla inyectable',
+    },
+    {
+      dosis: '0,5 tableta',
+      frecuencia: 'cada 24 horas',
+      duracion: '1 día',
+      formaFarmaceutica: 'Tableta',
+    },
     { frecuencia: 'cada 5 horas' },
     { observaciones: 'Según necesidad' },
   ])('does not calculate ambiguous or incompatible regimens %#', (fields) => {
     expect(calculateMedicationQuantity({ ...medication, ...fields })).toBeUndefined();
+  });
+
+  it('rejects a mismatched quantity converted from an unequivocal concentration', () => {
+    const input = {
+      ...medication,
+      dosis: '500 mg',
+      concentracion: '500 mg/1 U',
+      formaFarmaceutica: 'Tabletas',
+      frecuencia: 'cada 8 horas',
+      duracion: '10 días',
+      cantidad: 29,
+    };
+    expect(validateMedication(input).errors.join(' ')).toContain('30 unidades');
+    expect(validateMedication({ ...input, cantidad: 30 })).toEqual({
+      errors: [],
+      warnings: [],
+    });
   });
 
   it.each(['30', '30 días', ' 30 '])(

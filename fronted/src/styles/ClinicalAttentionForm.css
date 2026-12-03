@@ -255,6 +255,37 @@ html[data-theme="dark"] .medical-attention-form {
   grid-column: 1 / -1;
 }
 
+.medical-inline-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(108px, 0.8fr);
+  align-items: center;
+  gap: 6px;
+}
+
+.medical-inline-fields:has(.medical-inline-prefix) {
+  grid-template-columns: auto minmax(0, 0.7fr) minmax(108px, 0.9fr);
+}
+
+.medical-inline-prefix {
+  color: var(--medical-muted);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.medical-regimen-mode {
+  display: grid;
+  align-content: end;
+  gap: 5px;
+  padding-bottom: 1px;
+}
+
+.medical-regimen-mode small {
+  color: var(--medical-muted);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
 /* VALORACIÓN CLÍNICA EN DOS COLUMNAS */
 
 .medical-section:has(textarea[placeholder="Motivo principal de consulta"])

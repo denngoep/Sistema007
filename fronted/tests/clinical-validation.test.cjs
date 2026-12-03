@@ -27,6 +27,9 @@ for (const scenario of [
   { dosis: '2 cápsulas', frecuencia: '3 veces al día', duracion: '1 semana', formaFarmaceutica: 'Cápsula', expected: 42 },
   { dosis: '5 ml', frecuencia: '3 veces al día', duracion: '10 días', formaFarmaceutica: 'Solución oral', expected: 150 },
   { dosis: '1 ampolla', frecuencia: 'cada 24 horas', duracion: '5 días', formaFarmaceutica: 'Ampolla inyectable', expected: 5 },
+  { dosis: '500 mg', concentracion: '500 mg/1 U', formaFarmaceutica: 'Tabletas', frecuencia: 'cada 8 horas', duracion: '10 días', expected: 30 },
+  { dosis: '0,5 g', concentracion: '250 mg/1 tableta', formaFarmaceutica: 'Tableta', frecuencia: 'cada 8 horas', duracion: '5 días', expected: 30 },
+  { dosis: '100 UI', concentracion: '100 UI/1 ampolla', formaFarmaceutica: 'Ampolla inyectable', frecuencia: 'cada 24 horas', duracion: '5 días', expected: 5 },
 ]) {
   test(`calculates explicit compatible regimen ${scenario.dosis}`, () => {
     const { expected, ...fields } = scenario;
@@ -38,6 +41,10 @@ for (const fields of [
   { dosis: '500 mg' },
   { dosis: '5 ml', formaFarmaceutica: 'Tableta' },
   { dosis: '1 ampolla', formaFarmaceutica: 'Solución oral' },
+  { dosis: '500 mg', concentracion: '500 mg', formaFarmaceutica: 'Tableta' },
+  { dosis: '500 mg', concentracion: '500 mg/1 tableta', formaFarmaceutica: 'Solución oral' },
+  { dosis: '100 UI', concentracion: '100 mg/1 ampolla', formaFarmaceutica: 'Ampolla inyectable' },
+  { dosis: '0,5 tableta', frecuencia: 'cada 24 horas', duracion: '1 día', formaFarmaceutica: 'Tableta' },
   { frecuencia: 'cada 5 horas' },
   { observaciones: 'Según necesidad' },
 ]) {
@@ -45,6 +52,20 @@ for (const fields of [
     assert.equal(calculateMedicationQuantity({ ...medication, ...fields }), undefined);
   });
 }
+
+test('rejects a mismatched quantity converted from an unequivocal concentration', () => {
+  const input = {
+    ...medication,
+    dosis: '500 mg',
+    concentracion: '500 mg/1 U',
+    formaFarmaceutica: 'Tabletas',
+    frecuencia: 'cada 8 horas',
+    duracion: '10 días',
+    cantidad: 29,
+  };
+  assert.match(validateMedication(input).errors.join(' '), /30 unidades/);
+  assert.equal(validateMedication({ ...input, cantidad: 30 }).errors.length, 0);
+});
 
 test('rejects the reported mismatch without changing the prescription', () => {
   const input = Object.freeze({ ...medication });
