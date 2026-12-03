@@ -158,6 +158,9 @@ html[data-theme="dark"] .medical-attention-form {
 .medical-attention-tabs {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
   gap: 5px;
   padding: 4px;
   border: 1px solid var(--medical-border);
@@ -759,7 +762,10 @@ html[data-theme="dark"] .medical-attention-form {
 @media (max-width: 1100px) {
   .medical-attention-tabs {
     display: flex;
+    max-width: 100%;
     overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: thin;
   }
 
   .medical-attention-form .medical-tab {

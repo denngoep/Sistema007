@@ -9,6 +9,7 @@ import {
   Pill,
   Stethoscope,
   Users,
+  X,
   type LucideIcon,
 } from "lucide-react";
 
@@ -600,6 +601,18 @@ export default function ModuleNavigation({
 
               <small>Gestión clínica y farmacia</small>
             </span>
+          )}
+
+          {isNarrowViewport && !collapsed && (
+            <button
+              type="button"
+              className="module-navigation__close"
+              onClick={toggleCollapsed}
+              aria-label="Cerrar menú lateral"
+              title="Cerrar menú lateral"
+            >
+              <X size={18} />
+            </button>
           )}
         </div>
 
