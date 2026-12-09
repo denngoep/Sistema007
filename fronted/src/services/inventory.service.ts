@@ -490,6 +490,56 @@ export interface ManageExpiredInventoryResponse {
   cantidadTrasladada: number;
 }
 
+export interface InventoryStockAlertItem {
+  configuracionId?: number;
+  productoInventarioId: number;
+  codigoInterno: number | null;
+  producto: string;
+  bodegaId?: number;
+  bodega?: string;
+  sedeId?: number;
+  sede?: string;
+  stockMinimo?: number;
+  stockApto?: number;
+  loteId?: number;
+  numeroLote?: string;
+  fechaVencimiento?: string;
+  diasParaVencer?: number;
+  cantidad?: number;
+  bodegas?: { bodegaId: number; bodega: string; sedeId: number; sede: string; cantidad: number }[];
+}
+
+export interface InventoryAlertsResponse {
+  fechaConsulta: string;
+  resumen: {
+    bajoStock: number;
+    agotados: number;
+    proximosAVencer: number;
+    vencidos: number;
+    proximos30: number;
+    proximos60: number;
+    proximos90: number;
+  };
+  bajoStock: InventoryStockAlertItem[];
+  agotados: InventoryStockAlertItem[];
+  vencidos: InventoryStockAlertItem[];
+  proximosAVencer: {
+    hasta30: InventoryStockAlertItem[];
+    de31a60: InventoryStockAlertItem[];
+    de61a90: InventoryStockAlertItem[];
+  };
+}
+
+export interface InventoryStockMinimumConfiguration {
+  id: number;
+  productoInventarioId: number;
+  bodegaId: number;
+  stockMinimo: number;
+  activo: boolean;
+  productoInventario: { id: number; descripcion: string };
+  bodega: { id: number; nombre: string };
+}
+
 // CONFIGURACIÓN DE API
 
 const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:3000").replace(/\/$/, "");
@@ -1158,6 +1208,46 @@ export async function getInventoryExpirations(
   }
 
   return response.json() as Promise<InventoryExpirationsResponse>;
+}
+
+export async function getInventoryAlerts(): Promise<InventoryAlertsResponse> {
+  const response = await fetch(`${API_URL}/inventory/alerts`);
+  if (!response.ok) {
+    throw new Error(
+      await getApiErrorMessage(response, "No fue posible consultar las alertas de inventario"),
+    );
+  }
+  return response.json() as Promise<InventoryAlertsResponse>;
+}
+
+export async function getInventoryStockMinimumConfigurations(): Promise<
+  InventoryStockMinimumConfiguration[]
+> {
+  const response = await fetch(`${API_URL}/inventory/stock-minimums`);
+  if (!response.ok) {
+    throw new Error(
+      await getApiErrorMessage(response, "No fue posible consultar la configuración de stock mínimo"),
+    );
+  }
+  return response.json() as Promise<InventoryStockMinimumConfiguration[]>;
+}
+
+export async function configureInventoryStockMinimum(data: {
+  productoInventarioId: number;
+  bodegaId: number;
+  stockMinimo: number;
+}): Promise<InventoryStockMinimumConfiguration> {
+  const response = await fetch(`${API_URL}/inventory/stock-minimums`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
+  });
+  if (!response.ok) {
+    throw new Error(
+      await getApiErrorMessage(response, "No fue posible guardar el stock mínimo"),
+    );
+  }
+  return response.json() as Promise<InventoryStockMinimumConfiguration>;
 }
 
 // GESTIONAR LOTE VENCIDO

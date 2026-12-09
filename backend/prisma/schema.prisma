@@ -196,6 +196,7 @@ model Usuario {
 
   roles UsuarioRol[]
   permisos UsuarioPermiso[]
+  configuracionesStockMinimo ConfiguracionStockMinimo[] @relation("ConfiguracionStockMinimoConfiguradaPor")
 
   @@index([servicioId])
   @@map("usuarios")
@@ -482,6 +483,7 @@ model ProductoInventario {
   lotes LoteInventario[]
 
   detallesActaRecepcion DetalleActaRecepcion[]
+  configuracionesStockMinimo ConfiguracionStockMinimo[]
 
   @@map("productos_inventario")
 }
@@ -568,9 +570,31 @@ model Bodega {
 
   gestionesNoConformesOrigen GestionNoConforme[] @relation("GestionBodegaOrigen")
 
+  configuracionesStockMinimo ConfiguracionStockMinimo[]
+
   @@unique([sedeId, nombre])
   @@index([sedeId])
   @@map("bodegas")
+}
+
+model ConfiguracionStockMinimo {
+  id                  Int      @id @default(autoincrement())
+  productoInventarioId Int
+  bodegaId            Int
+  stockMinimo         Int
+  activo              Boolean  @default(true)
+  configuradoPorId    Int
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  productoInventario ProductoInventario @relation(fields: [productoInventarioId], references: [id], onDelete: Cascade)
+  bodega             Bodega             @relation(fields: [bodegaId], references: [id], onDelete: Cascade)
+  configuradoPor     Usuario            @relation("ConfiguracionStockMinimoConfiguradaPor", fields: [configuradoPorId], references: [id])
+
+  @@unique([productoInventarioId, bodegaId])
+  @@index([bodegaId])
+  @@index([productoInventarioId])
+  @@map("configuraciones_stock_minimo")
 }
 
 model Proveedor {

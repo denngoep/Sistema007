@@ -19,8 +19,11 @@ import {
   createInventoryReceipt,
   createInventorySupplier,
   getInventoryProducts,
+  getInventoryAlerts,
+  getInventoryStockMinimumConfigurations,
   getInventorySuppliers,
   getInventoryWarehouses,
+  configureInventoryStockMinimum,
   type CreateInventoryProduct,
   type CreateInventorySupplier,
   type InventoryConservationCondition,
@@ -32,6 +35,9 @@ import {
   type InventorySupplier,
   type InventoryVerificationResult,
   type InventoryWarehouseOption,
+  type InventoryAlertsResponse,
+  type InventoryStockAlertItem,
+  type InventoryStockMinimumConfiguration,
 } from "../services/inventory.service";
 
 import "../styles/Inventory.css";
@@ -397,6 +403,8 @@ const MANAGEMENT_ROLES: InventoryUserRole[] = [
   "QUIMICO_FARMACEUTICO",
 ];
 
+type InventoryAlertKind = "bajoStock" | "agotados" | "proximos" | "vencidos";
+
 const MODULES_BY_ROLE: Record<InventoryUserRole, ReadonlySet<string>> = {
   ADMINISTRADOR: new Set(inventoryModules.map((module) => module.id)),
   REGENTE_FARMACIA: new Set(inventoryModules.map((module) => module.id)),
@@ -460,6 +468,20 @@ function Inventory() {
   const [products, setProducts] = useState<InventoryProduct[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [alerts, setAlerts] = useState<InventoryAlertsResponse | null>(null);
+  const [alertsLoading, setAlertsLoading] = useState(false);
+  const [alertsError, setAlertsError] = useState("");
+  const [activeAlert, setActiveAlert] = useState<InventoryAlertKind | null>(null);
+  const [stockMinimumConfigurations, setStockMinimumConfigurations] = useState<
+    InventoryStockMinimumConfiguration[]
+  >([]);
+  const [stockMinimumForm, setStockMinimumForm] = useState({
+    productoInventarioId: "",
+    bodegaId: "",
+    stockMinimo: "",
+  });
+  const [stockMinimumSaving, setStockMinimumSaving] = useState(false);
+  const [stockMinimumError, setStockMinimumError] = useState("");
 
   // FILTROS DE PRODUCTOS Y EXISTENCIAS
 
@@ -577,6 +599,64 @@ function Inventory() {
       active = false;
     };
   }, []);
+
+  const loadInventoryAlerts = async () => {
+    setAlertsLoading(true);
+    setAlertsError("");
+    try {
+      const alertData = await getInventoryAlerts();
+      setAlerts(alertData);
+      if (canManageInventory) {
+        const configurations = await getInventoryStockMinimumConfigurations();
+        setStockMinimumConfigurations(configurations);
+      }
+    } catch (err) {
+      setAlertsError(
+        err instanceof Error
+          ? err.message
+          : "No fue posible consultar las alertas operativas.",
+      );
+    } finally {
+      setAlertsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (section !== "home") return;
+
+    let active = true;
+    const configurationsRequest = canManageInventory
+      ? getInventoryStockMinimumConfigurations()
+      : Promise.resolve(null);
+
+    Promise.all([getInventoryAlerts(), configurationsRequest])
+      .then(([alertData, configurations]) => {
+        if (!active) return;
+        setAlerts(alertData);
+        if (configurations) setStockMinimumConfigurations(configurations);
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        setAlertsError(
+          err instanceof Error
+            ? err.message
+            : "No fue posible consultar las alertas operativas.",
+        );
+      })
+      .finally(() => {
+        if (active) setAlertsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [section, canManageInventory]);
+
+  useEffect(() => {
+    if (!canManageInventory || section !== "home") return;
+    if (warehouses.length > 0) return;
+    void getInventoryWarehouses().then(setWarehouses).catch(() => undefined);
+  }, [canManageInventory, section, warehouses.length]);
 
   useEffect(() => {
     if (section !== "entry") return;
@@ -811,6 +891,47 @@ function Inventory() {
     setPage(1);
     setHasProductQuery(true);
     goToSection("products");
+  };
+
+  const alertItems = useMemo<InventoryStockAlertItem[]>(() => {
+    if (!alerts || !activeAlert) return [];
+    if (activeAlert === "bajoStock") return alerts.bajoStock;
+    if (activeAlert === "agotados") return alerts.agotados;
+    if (activeAlert === "vencidos") return alerts.vencidos;
+    return [
+      ...alerts.proximosAVencer.hasta30,
+      ...alerts.proximosAVencer.de31a60,
+      ...alerts.proximosAVencer.de61a90,
+    ];
+  }, [activeAlert, alerts]);
+
+  const configuredMinimum = stockMinimumConfigurations.find(
+    (configuration) =>
+      configuration.productoInventarioId === Number(stockMinimumForm.productoInventarioId) &&
+      configuration.bodegaId === Number(stockMinimumForm.bodegaId),
+  );
+
+  const saveStockMinimum = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const productoInventarioId = Number(stockMinimumForm.productoInventarioId);
+    const bodegaId = Number(stockMinimumForm.bodegaId);
+    const stockMinimo = Number(stockMinimumForm.stockMinimo);
+    if (!Number.isInteger(productoInventarioId) || !Number.isInteger(bodegaId) || !Number.isInteger(stockMinimo) || stockMinimo < 0) {
+      setStockMinimumError("Selecciona producto, bodega y un stock mínimo válido.");
+      return;
+    }
+    setStockMinimumSaving(true);
+    setStockMinimumError("");
+    try {
+      await configureInventoryStockMinimum({ productoInventarioId, bodegaId, stockMinimo });
+      await loadInventoryAlerts();
+    } catch (err) {
+      setStockMinimumError(
+        err instanceof Error ? err.message : "No fue posible guardar el stock mínimo.",
+      );
+    } finally {
+      setStockMinimumSaving(false);
+    }
   };
 
   // RESUMEN DE RECEPCIÓN
@@ -1646,6 +1767,95 @@ function Inventory() {
 
                 <small>En bodegas no habilitadas</small>
               </button>
+            </div>
+
+            <div className="inventory-alerts" aria-live="polite">
+              <div className="inventory-alerts__heading">
+                <div>
+                  <span className="inventory-eyebrow">ALERTAS OPERATIVAS</span>
+                  <h3>Existencias aptas para dispensación</h3>
+                  <p>
+                    Excluye lotes vencidos, bloqueados y existencias en Productos No Conformes.
+                  </p>
+                </div>
+                {alerts && (
+                  <small>
+                    Próximos: {alerts.resumen.proximos30} hasta 30 días, {alerts.resumen.proximos60} de 31 a 60 y {alerts.resumen.proximos90} de 61 a 90.
+                  </small>
+                )}
+              </div>
+
+              {alertsLoading && <div className="inventory-message">Actualizando alertas…</div>}
+              {alertsError && <div className="inventory-message inventory-alerts__error">{alertsError}</div>}
+
+              {!alertsLoading && alerts && (
+                <>
+                  <div className="inventory-alerts__grid">
+                    <button type="button" className={`inventory-alert-card inventory-alert-card--warning ${activeAlert === "bajoStock" ? "is-active" : ""}`} onClick={() => setActiveAlert("bajoStock")}>
+                      <span>Bajo stock</span><strong>{alerts.resumen.bajoStock}</strong><small>Configuraciones en umbral</small>
+                    </button>
+                    <button type="button" className={`inventory-alert-card inventory-alert-card--danger ${activeAlert === "agotados" ? "is-active" : ""}`} onClick={() => setActiveAlert("agotados")}>
+                      <span>Productos agotados</span><strong>{alerts.resumen.agotados}</strong><small>Sin unidades aptas</small>
+                    </button>
+                    <button type="button" className={`inventory-alert-card inventory-alert-card--info ${activeAlert === "proximos" ? "is-active" : ""}`} onClick={() => setActiveAlert("proximos")}>
+                      <span>Próximos a vencer</span><strong>{alerts.resumen.proximosAVencer}</strong><small>Dentro de 90 días</small>
+                    </button>
+                    <button type="button" className={`inventory-alert-card inventory-alert-card--danger ${activeAlert === "vencidos" ? "is-active" : ""}`} onClick={() => setActiveAlert("vencidos")}>
+                      <span>Productos vencidos</span><strong>{alerts.resumen.vencidos}</strong><small>En bodega operativa</small>
+                    </button>
+                  </div>
+
+                  {activeAlert && (
+                    <div className="inventory-alerts__detail">
+                      <div className="inventory-alerts__detail-heading">
+                        <h4>{activeAlert === "bajoStock" ? "Productos con bajo stock" : activeAlert === "agotados" ? "Productos agotados" : activeAlert === "proximos" ? "Lotes próximos a vencer" : "Lotes vencidos"}</h4>
+                        <button type="button" onClick={() => setActiveAlert(null)}>Cerrar detalle</button>
+                      </div>
+                      {alertItems.length === 0 ? (
+                        <p>No hay registros para esta alerta.</p>
+                      ) : (
+                        <div className="inventory-alerts__detail-list">
+                          {alertItems.map((item) => (
+                            <article key={`${item.productoInventarioId}-${item.bodegaId ?? item.loteId}`}>
+                              <strong>{item.producto}</strong>
+                              <span>{item.codigoInterno ? `Código ${item.codigoInterno}` : "Sin código interno"}</span>
+                              {item.numeroLote ? <span>Lote {item.numeroLote} · vence {formatDate(item.fechaVencimiento ?? "")}</span> : <span>{item.bodega} · stock apto {item.stockApto} / mínimo {item.stockMinimo}</span>}
+                              {item.diasParaVencer !== undefined && <small>{item.diasParaVencer < 0 ? "Vencido" : `${item.diasParaVencer} días para vencer`}</small>}
+                            </article>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </>
+              )}
+
+              {canManageInventory && (
+                <form className="inventory-stock-minimum" onSubmit={saveStockMinimum}>
+                  <div>
+                    <h4>Configurar stock mínimo</h4>
+                    <p>Solo aplica a bodegas activas habilitadas para dispensación.</p>
+                  </div>
+                  <label>Producto
+                    <select value={stockMinimumForm.productoInventarioId} onChange={(event) => setStockMinimumForm((current) => ({ ...current, productoInventarioId: event.target.value }))}>
+                      <option value="">Selecciona un producto</option>
+                      {activeProducts.map((product) => <option key={product.id} value={product.id}>{product.descripcion}</option>)}
+                    </select>
+                  </label>
+                  <label>Bodega
+                    <select value={stockMinimumForm.bodegaId} onChange={(event) => setStockMinimumForm((current) => ({ ...current, bodegaId: event.target.value }))}>
+                      <option value="">Selecciona una bodega</option>
+                      {warehouses.filter((warehouse) => warehouse.permiteDispensacion && warehouse.tipo !== "NO_CONFORMES").map((warehouse) => <option key={warehouse.id} value={warehouse.id}>{warehouse.nombre} · {warehouse.sede.nombre}</option>)}
+                    </select>
+                  </label>
+                  <label>Unidades mínimas
+                    <input type="number" min="0" step="1" value={stockMinimumForm.stockMinimo} onChange={(event) => setStockMinimumForm((current) => ({ ...current, stockMinimo: event.target.value }))} placeholder="0" />
+                  </label>
+                  <button type="submit" disabled={stockMinimumSaving}>{stockMinimumSaving ? "Guardando…" : "Guardar umbral"}</button>
+                  {configuredMinimum && <small className="inventory-stock-minimum__current">Configurado actualmente: {configuredMinimum.stockMinimo} unidades.</small>}
+                  {stockMinimumError && <p className="inventory-alerts__error">{stockMinimumError}</p>}
+                </form>
+              )}
             </div>
           </section>
 

@@ -208,6 +208,138 @@ export class InventoryRepository {
     });
   }
 
+  findProductById(productoInventarioId: number) {
+    return this.prisma.productoInventario.findUnique({
+      where: { id: productoInventarioId },
+      select: { id: true, descripcion: true, estado: true },
+    });
+  }
+
+  findStockMinimumConfigurations(fechaConsulta: Date) {
+    return this.prisma.configuracionStockMinimo.findMany({
+      where: {
+        activo: true,
+        productoInventario: { estado: 'ACTIVO' },
+        bodega: {
+          activa: true,
+          permiteDispensacion: true,
+          tipo: { not: 'NO_CONFORMES' },
+          sede: { activa: true },
+        },
+      },
+      include: {
+        productoInventario: {
+          select: {
+            id: true,
+            codigoInterno: true,
+            descripcion: true,
+            lotes: {
+              where: {
+                estado: 'DISPONIBLE',
+                fechaVencimiento: { gt: fechaConsulta },
+              },
+              select: {
+                id: true,
+                existencias: {
+                  where: { cantidad: { gt: 0 } },
+                  select: { bodegaId: true, cantidad: true },
+                },
+              },
+            },
+          },
+        },
+        bodega: {
+          select: {
+            id: true,
+            nombre: true,
+            sede: { select: { id: true, nombre: true } },
+          },
+        },
+      },
+      orderBy: [
+        { bodega: { nombre: 'asc' } },
+        { productoInventario: { descripcion: 'asc' } },
+      ],
+    });
+  }
+
+  findOperationalExpirationBatches(fechaLimite: Date) {
+    return this.prisma.loteInventario.findMany({
+      where: {
+        estado: 'DISPONIBLE',
+        productoInventario: { estado: 'ACTIVO' },
+        fechaVencimiento: { lte: fechaLimite },
+        existencias: {
+          some: {
+            cantidad: { gt: 0 },
+            bodega: {
+              activa: true,
+              permiteDispensacion: true,
+              tipo: { not: 'NO_CONFORMES' },
+              sede: { activa: true },
+            },
+          },
+        },
+      },
+      select: {
+        id: true,
+        numeroLote: true,
+        fechaVencimiento: true,
+        productoInventario: {
+          select: { id: true, codigoInterno: true, descripcion: true },
+        },
+        existencias: {
+          where: {
+            cantidad: { gt: 0 },
+            bodega: {
+              activa: true,
+              permiteDispensacion: true,
+              tipo: { not: 'NO_CONFORMES' },
+              sede: { activa: true },
+            },
+          },
+          select: {
+            cantidad: true,
+            bodega: {
+              select: {
+                id: true,
+                nombre: true,
+                sede: { select: { id: true, nombre: true } },
+              },
+            },
+          },
+        },
+      },
+      orderBy: { fechaVencimiento: 'asc' },
+    });
+  }
+
+  upsertStockMinimum(data: {
+    productoInventarioId: number;
+    bodegaId: number;
+    stockMinimo: number;
+    configuradoPorId: number;
+  }) {
+    return this.prisma.configuracionStockMinimo.upsert({
+      where: {
+        productoInventarioId_bodegaId: {
+          productoInventarioId: data.productoInventarioId,
+          bodegaId: data.bodegaId,
+        },
+      },
+      create: { ...data, activo: true },
+      update: {
+        stockMinimo: data.stockMinimo,
+        activo: true,
+        configuradoPorId: data.configuradoPorId,
+      },
+      include: {
+        productoInventario: { select: { id: true, descripcion: true } },
+        bodega: { select: { id: true, nombre: true } },
+      },
+    });
+  }
+
   createProduct(data: {
     medicamentoId?: number;
     codigoInterno: number;

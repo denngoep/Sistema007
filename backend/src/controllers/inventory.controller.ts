@@ -33,6 +33,7 @@ import { ManageExpiredInventoryDto } from '../dto/manage-expired-inventory.dto';
 import { ReviewInventoryReceiptDto } from '../dto/review-inventory-receipt.dto';
 import { UpdateInventoryReceiptDto } from '../dto/update-inventory-receipt.dto';
 import { ReevaluateInventoryReceiptDto } from '../dto/reevaluate-inventory-receipt.dto';
+import { ConfigureInventoryStockMinimumDto } from '../dto/inventory-stock-alerts.dto';
 
 import {
   AdjustInventoryDto,
@@ -515,6 +516,27 @@ export class InventoryController {
     await this.requireInventoryReader(req);
 
     return this.inventoryService.getExpirations(dto.dias ?? 90);
+  }
+
+  @Get('alerts')
+  async getInventoryAlerts(@Req() req: AuthenticatedRequest) {
+    await this.requireInventoryReader(req);
+    return this.inventoryService.getInventoryAlerts();
+  }
+
+  @Get('stock-minimums')
+  async getStockMinimumConfigurations(@Req() req: AuthenticatedRequest) {
+    await this.requireAuthorizedUser(req);
+    return this.inventoryService.getStockMinimumConfigurations();
+  }
+
+  @Post('stock-minimums')
+  async configureStockMinimum(
+    @Req() req: AuthenticatedRequest,
+    @Body() dto: ConfigureInventoryStockMinimumDto,
+  ) {
+    const usuarioId = await this.requireAuthorizedUser(req);
+    return this.inventoryService.configureStockMinimum(dto, usuarioId);
   }
 
   // =====================================================

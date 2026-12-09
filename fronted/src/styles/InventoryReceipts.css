@@ -71,11 +71,11 @@
 
 .inventory-content.inventory-receipts .inventory-overview {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(4, minmax(150px, 1fr));
+  gap: 12px;
   width: 100%;
   max-width: none;
-  margin: 0 0 20px;
+  margin: 0 0 14px;
   padding: 0;
   border: 0;
   border-radius: 0;
@@ -88,13 +88,13 @@
   flex-direction: column;
   justify-content: center;
   align-items: flex-start;
-  gap: 7px;
+  gap: 4px;
   min-width: 0;
-  min-height: 96px;
-  padding: 16px 18px;
-  border: 1px solid #e1e8ed;
-  border-radius: 12px;
-  background: #ffffff;
+  min-height: 78px;
+  padding: 11px 13px;
+  border: 1px solid var(--s007-border);
+  border-radius: var(--s007-radius);
+  background: var(--s007-surface);
   color: inherit;
   font: inherit;
   text-align: left;
@@ -112,7 +112,7 @@
   display: block;
   width: 28px;
   height: 3px;
-  margin-bottom: 3px;
+  margin-bottom: 1px;
   border-radius: 6px;
   background: #062b55;
 }
@@ -133,7 +133,7 @@
   display: block;
   margin: 0;
   color: #062b55;
-  font-size: 24px;
+  font-size: 21px;
   font-weight: 700;
   line-height: 1.2;
 }
@@ -141,7 +141,7 @@
 .inventory-receipts .inventory-overview span {
   display: block;
   color: #657b8a;
-  font-size: 12px;
+  font-size: var(--s007-font-table);
   line-height: 1.4;
 }
 
@@ -244,7 +244,8 @@
 
 .inventory-receipts .inventory-table {
   width: 100%;
-  min-width: 1050px;
+  min-width: 960px;
+  table-layout: fixed;
   border-collapse: collapse;
   text-align: left;
 }
@@ -292,7 +293,10 @@
 }
 
 .inventory-receipts .inventory-table td:nth-child(3) {
-  min-width: 160px;
+  width: 18%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .inventory-receipts .inventory-table td:nth-child(4) {
@@ -307,6 +311,22 @@
 .inventory-receipts .inventory-table td:nth-child(7),
 .inventory-receipts .inventory-table td:nth-child(8) {
   text-align: center;
+}
+
+.inventory-receipts .inventory-table th:nth-child(1) { width: 12%; }
+.inventory-receipts .inventory-table th:nth-child(2) { width: 12%; }
+.inventory-receipts .inventory-table th:nth-child(3) { width: 18%; }
+.inventory-receipts .inventory-table th:nth-child(4) { width: 13%; }
+.inventory-receipts .inventory-table th:nth-child(5) { width: 10%; }
+.inventory-receipts .inventory-table th:nth-child(6),
+.inventory-receipts .inventory-table th:nth-child(7),
+.inventory-receipts .inventory-table th:nth-child(8) { width: 7%; }
+.inventory-receipts .inventory-table th:nth-child(9),
+.inventory-receipts .inventory-table td:nth-child(9) {
+  width: 150px;
+  min-width: 150px;
+  text-align: right;
+  white-space: nowrap;
 }
 
 .inventory-receipts .inventory-table td:nth-child(6) {
@@ -332,8 +352,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-height: 36px;
-  padding: 8px 13px;
+  min-height: 34px;
+  padding: 7px 10px;
   border: 1px solid #d6e1e8;
   border-radius: 7px;
   background: #ffffff;

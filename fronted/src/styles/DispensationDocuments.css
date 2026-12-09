@@ -890,7 +890,8 @@
 /* CARGA DE SOPORTES */
 
 .dispensation-documents__file-field {
-  max-width: 560px;
+  width: min(100%, 680px);
+  max-width: 680px;
 }
 
 .dispensation-documents__file-field input {
@@ -928,8 +929,13 @@
 }
 
 .dispensation-documents__file-field--drop {
-  min-height: 140px;
-  padding: 14px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 16px;
+  row-gap: 7px;
+  min-height: 116px;
+  padding: 14px 16px;
   border: 1px dashed #79cbd0;
   border-radius: 8px;
   background: var(--s007-surface);
@@ -937,6 +943,26 @@
     border-color 0.2s ease,
     background 0.2s ease;
   box-sizing: border-box;
+}
+
+.dispensation-documents__file-field--drop > strong,
+.dispensation-documents__file-field--drop > span {
+  min-width: 0;
+}
+
+.dispensation-documents__file-field--drop > strong {
+  color: var(--s007-heading);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.dispensation-documents__file-field--drop > span {
+  grid-column: 1;
+}
+
+.dispensation-documents__file-field--drop .dispensation-documents__select-file {
+  grid-column: 2;
+  grid-row: 1 / span 2;
 }
 
 .dispensation-documents__file-field--drop.is-dragging {
@@ -953,6 +979,7 @@
   border: 1px solid var(--s007-border);
   border-radius: 8px;
   background: var(--s007-control);
+  grid-column: 1 / -1;
 }
 
 .dispensation-documents__selected-file button {
@@ -989,7 +1016,9 @@
 }
 
 .dispensation-documents__versions li {
-  padding: 12px;
+  display: grid;
+  gap: 3px;
+  padding: 10px 12px;
   border-left: 3px solid #00aebc;
   border-radius: 0 8px 8px 0;
   background: var(--s007-control);
@@ -1184,6 +1213,16 @@ html[data-theme="dark"] .dispensation-documents__search button[type="submit"] {
 
   .dispensation-documents__signature canvas {
     grid-row: auto;
+  }
+
+  .dispensation-documents__file-field--drop {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .dispensation-documents__file-field--drop .dispensation-documents__select-file {
+    grid-column: 1;
+    grid-row: auto;
+    width: 100%;
   }
 
   .dispensation-documents__modal-overlay {

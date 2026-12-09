@@ -1730,3 +1730,158 @@ export class InventoryService {
     });
   }
 }
+import { ConfigureInventoryStockMinimumDto } from '../dto/inventory-stock-alerts.dto';
+  // =====================================================
+  // ALERTAS OPERATIVAS DE INVENTARIO
+  // =====================================================
+
+  async getInventoryAlerts() {
+    const ahora = new Date();
+    const hoy = new Date(
+      ahora.getFullYear(),
+      ahora.getMonth(),
+      ahora.getDate(),
+    );
+    const limite90 = new Date(hoy);
+    limite90.setDate(limite90.getDate() + 90);
+    limite90.setHours(23, 59, 59, 999);
+
+    const [configuraciones, lotes] = await Promise.all([
+      this.inventoryRepository.findStockMinimumConfigurations(ahora),
+      this.inventoryRepository.findOperationalExpirationBatches(limite90),
+    ]);
+
+    const stockConfigurado = configuraciones.map((configuracion) => {
+      const stockApto = configuracion.productoInventario.lotes.reduce(
+        (total, lote) =>
+          total +
+          lote.existencias
+            .filter(
+              (existencia) => existencia.bodegaId === configuracion.bodegaId,
+            )
+            .reduce(
+              (subtotal, existencia) => subtotal + existencia.cantidad,
+              0,
+            ),
+        0,
+      );
+
+      return {
+        configuracionId: configuracion.id,
+        productoInventarioId: configuracion.productoInventario.id,
+        codigoInterno: configuracion.productoInventario.codigoInterno,
+        producto: configuracion.productoInventario.descripcion,
+        bodegaId: configuracion.bodega.id,
+        bodega: configuracion.bodega.nombre,
+        sedeId: configuracion.bodega.sede.id,
+        sede: configuracion.bodega.sede.nombre,
+        stockMinimo: configuracion.stockMinimo,
+        stockApto,
+      };
+    });
+
+    const bajoStock = stockConfigurado.filter(
+      (item) => item.stockApto > 0 && item.stockApto <= item.stockMinimo,
+    );
+    const agotados = stockConfigurado.filter((item) => item.stockApto === 0);
+
+    const alertasVencimiento = lotes.map((lote) => {
+      const fecha = new Date(lote.fechaVencimiento);
+      const fechaDia = new Date(
+        fecha.getFullYear(),
+        fecha.getMonth(),
+        fecha.getDate(),
+      );
+      const diasParaVencer = Math.ceil(
+        (fechaDia.getTime() - hoy.getTime()) / (1000 * 60 * 60 * 24),
+      );
+      const cantidad = lote.existencias.reduce(
+        (total, existencia) => total + existencia.cantidad,
+        0,
+      );
+      return {
+        loteId: lote.id,
+        numeroLote: lote.numeroLote,
+        fechaVencimiento: lote.fechaVencimiento,
+        diasParaVencer,
+        cantidad,
+        productoInventarioId: lote.productoInventario.id,
+        codigoInterno: lote.productoInventario.codigoInterno,
+        producto: lote.productoInventario.descripcion,
+        bodegas: lote.existencias.map((existencia) => ({
+          bodegaId: existencia.bodega.id,
+          bodega: existencia.bodega.nombre,
+          sedeId: existencia.bodega.sede.id,
+          sede: existencia.bodega.sede.nombre,
+          cantidad: existencia.cantidad,
+        })),
+      };
+    });
+
+    const vencidos = alertasVencimiento.filter(
+      (item) => item.diasParaVencer < 0,
+    );
+    const proximos30 = alertasVencimiento.filter(
+      (item) => item.diasParaVencer >= 0 && item.diasParaVencer <= 30,
+    );
+    const proximos60 = alertasVencimiento.filter(
+      (item) => item.diasParaVencer > 30 && item.diasParaVencer <= 60,
+    );
+    const proximos90 = alertasVencimiento.filter(
+      (item) => item.diasParaVencer > 60 && item.diasParaVencer <= 90,
+    );
+
+    return {
+      fechaConsulta: hoy,
+      resumen: {
+        bajoStock: bajoStock.length,
+        agotados: agotados.length,
+        proximosAVencer:
+          proximos30.length + proximos60.length + proximos90.length,
+        vencidos: vencidos.length,
+        proximos30: proximos30.length,
+        proximos60: proximos60.length,
+        proximos90: proximos90.length,
+      },
+      bajoStock,
+      agotados,
+      vencidos,
+      proximosAVencer: {
+        hasta30: proximos30,
+        de31a60: proximos60,
+        de61a90: proximos90,
+      },
+    };
+  }
+
+  async getStockMinimumConfigurations() {
+    return this.inventoryRepository.findStockMinimumConfigurations(new Date());
+  }
+
+  async configureStockMinimum(
+    dto: ConfigureInventoryStockMinimumDto,
+    usuarioId: number,
+  ) {
+    const [producto, bodega] = await Promise.all([
+      this.inventoryRepository.findProductById(dto.productoInventarioId),
+      this.inventoryRepository.findWarehouseById(dto.bodegaId),
+    ]);
+    if (!producto || producto.estado !== 'ACTIVO') {
+      throw new NotFoundException('El producto activo indicado no existe');
+    }
+    if (
+      !bodega ||
+      !bodega.activa ||
+      !bodega.sede.activa ||
+      !bodega.permiteDispensacion ||
+      bodega.tipo === 'NO_CONFORMES'
+    ) {
+      throw new BadRequestException(
+        'El stock m¡nimo solo puede configurarse en una bodega activa habilitada para dispensaci¢n',
+      );
+    }
+    return this.inventoryRepository.upsertStockMinimum({
+      ...dto,
+      configuradoPorId: usuarioId,
+    });
+  }
