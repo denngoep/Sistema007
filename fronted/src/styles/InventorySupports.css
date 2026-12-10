@@ -197,7 +197,7 @@
 .inventory-supports__table table,
 .inventory-supports__table.s007-table-wrap table {
   width: 100%;
-  min-width: 1590px;
+  min-width: 1600px;
   border-collapse: separate;
   border-spacing: 0;
   table-layout: fixed;
@@ -210,7 +210,7 @@
 .inventory-supports__table.s007-table-wrap th {
   position: sticky;
   top: 0;
-  z-index: 3;
+  z-index: 4;
   padding: 10px;
   border-bottom: 1px solid var(--s007-border);
   background: var(--s007-table-header);
@@ -242,11 +242,11 @@
 }
 
 .inventory-supports__table.s007-table-wrap th:nth-child(5) {
-  width: 180px;
+  width: 190px;
 }
 
 .inventory-supports__table.s007-table-wrap th:nth-child(6) {
-  width: 190px;
+  width: 185px;
 }
 
 .inventory-supports__table.s007-table-wrap th:nth-child(7) {
@@ -263,7 +263,7 @@
 }
 
 .inventory-supports__table.s007-table-wrap th:nth-child(10) {
-  width: 250px;
+  width: 230px;
 }
 
 /* CONTENIDO DE TABLA */
@@ -323,34 +323,13 @@
 }
 
 /* =====================================================
-   COLUMNA FIJA DE ACCIONES
+   ACCIONES
    ===================================================== */
 
-.inventory-supports__table.s007-table-wrap th:last-child,
 .inventory-supports__table.s007-table-wrap td:last-child {
-  position: sticky;
-  right: 0;
-  width: 250px;
-  min-width: 250px;
-  white-space: nowrap;
-  background: var(--s007-surface);
-  box-shadow: -2px 0 0 var(--s007-border);
-}
-
-.inventory-supports__table.s007-table-wrap td:last-child {
-  z-index: 2;
   padding-left: 12px;
   padding-right: 12px;
-}
-
-.inventory-supports__table.s007-table-wrap th:last-child {
-  top: 0;
-  z-index: 5;
-  background: var(--s007-table-header);
-}
-
-.inventory-supports__table.s007-table-wrap tbody tr:hover td:last-child {
-  background: var(--s007-control);
+  white-space: nowrap;
 }
 
 /* BOTONES DOCUMENTALES */
@@ -524,17 +503,6 @@ html[data-theme="dark"] .inventory-supports__filters select option {
     padding: 10px;
   }
 
-  .inventory-supports__table.s007-table-wrap th:last-child,
-  .inventory-supports__table.s007-table-wrap td:last-child {
-    position: static;
-    box-shadow: none;
-  }
-
-  .inventory-supports__table.s007-table-wrap th:last-child {
-    position: sticky;
-    top: 0;
-    z-index: 3;
-  }
 }
 
 @media (max-width: 480px) {
