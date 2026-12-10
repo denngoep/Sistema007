@@ -419,8 +419,20 @@ export default function InventorySupports() {
 
       {/* TABLA DOCUMENTAL */}
 
-      {hasQueried && <div className="inventory-table-wrapper inventory-supports__table s007-table-wrap">
+      {hasQueried && <div className="inventory-table-wrapper inventory-supports__table">
         <table className="inventory-table">
+          <colgroup>
+            <col className="inventory-supports__col--number" />
+            <col className="inventory-supports__col--operation" />
+            <col className="inventory-supports__col--document" />
+            <col className="inventory-supports__col--date" />
+            <col className="inventory-supports__col--reference" />
+            <col className="inventory-supports__col--warehouse" />
+            <col className="inventory-supports__col--responsible" />
+            <col className="inventory-supports__col--version" />
+            <col className="inventory-supports__col--status" />
+            <col className="inventory-supports__col--actions" />
+          </colgroup>
           <thead>
             <tr>
               <th>Comprobante</th>

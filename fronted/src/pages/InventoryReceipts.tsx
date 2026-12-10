@@ -414,7 +414,7 @@ export default function InventoryReceipts() {
         </button>
       </div>
 
-      <div className="inventory-overview">
+      <div className="inventory-receipts__overview">
         <button type="button" onClick={() => applyFilter("TODOS")} aria-pressed={hasQueried && filter === "TODOS"}>
           <strong>{receipts.length}</strong>
           <span>Recepciones registradas</span>
@@ -503,7 +503,7 @@ export default function InventoryReceipts() {
       )}
 
       {!loading && !error && hasQueried && filteredReceipts.length > 0 && (
-        <div className="inventory-receipts-table-wrap s007-table-wrap">
+        <div className="inventory-receipts-table-wrap">
           <table className="inventory-table">
             <thead>
               <tr>
@@ -538,7 +538,7 @@ export default function InventoryReceipts() {
 
                   <td>{receipt.totalNoConformes}</td>
 
-                  <td>
+                  <td className="inventory-receipts__table-actions">
                     {canReview ? (
                       <button
                         type="button"

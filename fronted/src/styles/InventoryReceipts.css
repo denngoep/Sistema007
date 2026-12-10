@@ -16,6 +16,7 @@
   background: #ffffff;
   color: #062b55;
   font: inherit;
+  container-type: inline-size;
 }
 
 /* ENCABEZADOS Y FILTROS */
@@ -69,12 +70,9 @@
 
 /* TARJETAS DE INDICADORES */
 
-.inventory-content.inventory-receipts .inventory-overview {
+.inventory-content.inventory-receipts .inventory-receipts__overview {
   display: grid;
-  /* La cuadrícula responde al ancho útil del módulo, no al del viewport.
-     Así conserva los cuatro indicadores en una fila cuando caben y evita
-     reservar filas vacías al compartir espacio con la navegación lateral. */
-  grid-template-columns: repeat(auto-fit, minmax(min(175px, 100%), 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
   width: 100%;
   max-width: none;
@@ -86,7 +84,7 @@
   box-shadow: none;
 }
 
-.inventory-content.inventory-receipts .inventory-overview > button {
+.inventory-content.inventory-receipts .inventory-receipts__overview > button {
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -104,13 +102,13 @@
   cursor: pointer;
 }
 
-.inventory-content.inventory-receipts .inventory-overview > button:hover,
-.inventory-content.inventory-receipts .inventory-overview > button[aria-pressed="true"] {
+.inventory-content.inventory-receipts .inventory-receipts__overview > button:hover,
+.inventory-content.inventory-receipts .inventory-receipts__overview > button[aria-pressed="true"] {
   border-color: #8bd7dd;
   box-shadow: 0 5px 14px rgba(6, 43, 85, 0.07);
 }
 
-.inventory-receipts .inventory-overview > button::before {
+.inventory-receipts .inventory-receipts__overview > button::before {
   content: "";
   display: block;
   width: 28px;
@@ -120,19 +118,19 @@
   background: #062b55;
 }
 
-.inventory-receipts .inventory-overview > button:nth-child(2)::before {
+.inventory-receipts .inventory-receipts__overview > button:nth-child(2)::before {
   background: #d49b25;
 }
 
-.inventory-receipts .inventory-overview > button:nth-child(3)::before {
+.inventory-receipts .inventory-receipts__overview > button:nth-child(3)::before {
   background: #249b69;
 }
 
-.inventory-receipts .inventory-overview > button:nth-child(4)::before {
+.inventory-receipts .inventory-receipts__overview > button:nth-child(4)::before {
   background: #d65a58;
 }
 
-.inventory-receipts .inventory-overview strong {
+.inventory-receipts .inventory-receipts__overview strong {
   display: block;
   margin: 0;
   color: #062b55;
@@ -141,7 +139,7 @@
   line-height: 1.2;
 }
 
-.inventory-receipts .inventory-overview span {
+.inventory-receipts .inventory-receipts__overview span {
   display: block;
   color: #657b8a;
   font-size: var(--s007-font-table);
@@ -243,6 +241,7 @@
   border: 1px solid #e1e8ed;
   border-radius: 12px;
   background: #ffffff;
+  overflow-y: visible;
 }
 
 .inventory-receipts .inventory-table {
@@ -367,7 +366,14 @@
   cursor: pointer;
 }
 
-.inventory-receipts .inventory-table td:last-child .receipt-action {
+.inventory-receipts .inventory-table td.inventory-receipts__table-actions {
+  padding-inline: 8px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.inventory-receipts .inventory-table td.inventory-receipts__table-actions .receipt-action {
+  width: 100%;
   min-width: 128px;
 }
 
@@ -624,7 +630,19 @@
     margin: 12px;
   }
 
-  .inventory-content.inventory-receipts .inventory-overview {
+  .inventory-content.inventory-receipts .inventory-receipts__overview {
+    grid-template-columns: 1fr;
+  }
+}
+
+@container (max-width: 760px) {
+  .inventory-content.inventory-receipts .inventory-receipts__overview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (max-width: 480px) {
+  .inventory-content.inventory-receipts .inventory-receipts__overview {
     grid-template-columns: 1fr;
   }
 }
@@ -640,9 +658,9 @@ html[data-theme="dark"] .inventory-content.inventory-receipts,
 html[data-theme="dark"] .inventory-receipts .inventory-toolbar,
 html[data-theme="dark"] .inventory-receipts .receipt-detail-panel,
 html[data-theme="dark"] .inventory-receipts .receipt-review-form { background: var(--s007-surface); border-color: var(--s007-border); }
-html[data-theme="dark"] .inventory-receipts .inventory-overview > button,
-html[data-theme="dark"] .inventory-receipts .inventory-overview > div { background: var(--s007-surface); border-color: var(--s007-border); box-shadow: none; }
-html[data-theme="dark"] .inventory-receipts .inventory-overview :is(strong,b) { color: var(--s007-heading); }
+html[data-theme="dark"] .inventory-receipts .inventory-receipts__overview > button,
+html[data-theme="dark"] .inventory-receipts .inventory-receipts__overview > div { background: var(--s007-surface); border-color: var(--s007-border); box-shadow: none; }
+html[data-theme="dark"] .inventory-receipts .inventory-receipts__overview :is(strong,b) { color: var(--s007-heading); }
 html[data-theme="dark"] .inventory-receipts :is(h2,h3,h4,.receipt-detail-heading) { color: var(--s007-heading); }
 html[data-theme="dark"] .inventory-receipts :is(p,small,label,.receipt-detail-meta,.receipt-reviewed) { color: var(--s007-muted); }
 html[data-theme="dark"] .inventory-receipts :is(input,select,textarea) { background: var(--s007-control); color: var(--s007-heading); border-color: var(--s007-border); }

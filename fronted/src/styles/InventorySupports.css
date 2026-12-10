@@ -181,8 +181,7 @@
    TABLA DOCUMENTAL
    ===================================================== */
 
-.inventory-supports__table,
-.inventory-supports__table.s007-table-wrap {
+.inventory-supports__table {
   width: 100%;
   min-width: 0;
   max-width: 100%;
@@ -192,12 +191,12 @@
   border-radius: 8px;
   background: var(--s007-surface);
   box-sizing: border-box;
+  isolation: isolate;
 }
 
-.inventory-supports__table table,
-.inventory-supports__table.s007-table-wrap table {
+.inventory-supports__table table {
   width: 100%;
-  min-width: 1600px;
+  min-width: 1640px;
   border-collapse: separate;
   border-spacing: 0;
   table-layout: fixed;
@@ -205,12 +204,17 @@
   font-size: 12px;
 }
 
-/* ENCABEZADOS DE COLUMNAS */
+/* Tabla convencional: ningún encabezado ni columna se fija sobre las filas. */
 
-.inventory-supports__table.s007-table-wrap th {
-  position: sticky;
-  top: 0;
-  z-index: 4;
+.inventory-supports__table thead,
+.inventory-supports__table th {
+  position: static;
+  top: auto;
+  right: auto;
+  z-index: auto;
+}
+
+.inventory-supports__table th {
   padding: 10px;
   border-bottom: 1px solid var(--s007-border);
   background: var(--s007-table-header);
@@ -223,52 +227,51 @@
   box-sizing: border-box;
 }
 
-/* ANCHOS DE COLUMNAS */
+/* El colgroup fija una geometría única para encabezados y celdas. */
 
-.inventory-supports__table.s007-table-wrap th:nth-child(1) {
+.inventory-supports__col--number {
   width: 150px;
 }
 
-.inventory-supports__table.s007-table-wrap th:nth-child(2) {
+.inventory-supports__col--operation {
   width: 140px;
 }
 
-.inventory-supports__table.s007-table-wrap th:nth-child(3) {
+.inventory-supports__col--document {
   width: 200px;
 }
 
-.inventory-supports__table.s007-table-wrap th:nth-child(4) {
+.inventory-supports__col--date {
   width: 145px;
 }
 
-.inventory-supports__table.s007-table-wrap th:nth-child(5) {
+.inventory-supports__col--reference {
   width: 190px;
 }
 
-.inventory-supports__table.s007-table-wrap th:nth-child(6) {
+.inventory-supports__col--warehouse {
   width: 185px;
 }
 
-.inventory-supports__table.s007-table-wrap th:nth-child(7) {
+.inventory-supports__col--responsible {
   width: 170px;
 }
 
-.inventory-supports__table.s007-table-wrap th:nth-child(8) {
+.inventory-supports__col--version {
   width: 80px;
-  text-align: center;
 }
 
-.inventory-supports__table.s007-table-wrap th:nth-child(9) {
+.inventory-supports__col--status {
   width: 160px;
 }
 
-.inventory-supports__table.s007-table-wrap th:nth-child(10) {
+.inventory-supports__col--actions {
   width: 230px;
 }
 
 /* CONTENIDO DE TABLA */
 
-.inventory-supports__table.s007-table-wrap td {
+.inventory-supports__table td {
   padding: 8px 10px;
   border-bottom: 1px solid var(--s007-border);
   background: var(--s007-surface);
@@ -281,44 +284,44 @@
   box-sizing: border-box;
 }
 
-.inventory-supports__table.s007-table-wrap td strong {
+.inventory-supports__table td strong {
   color: var(--s007-heading);
   font-size: 12px;
   font-weight: 500;
 }
 
-.inventory-supports__table.s007-table-wrap td small {
+.inventory-supports__table td small {
   color: var(--s007-muted);
   font-size: 11px;
   font-weight: 400;
 }
 
-.inventory-supports__table.s007-table-wrap td:nth-child(4) {
+.inventory-supports__table td:nth-child(4) {
   white-space: nowrap;
 }
 
-.inventory-supports__table.s007-table-wrap td:nth-child(5) .s007-ellipsis,
-.inventory-supports__table.s007-table-wrap td:nth-child(6) .s007-ellipsis {
+.inventory-supports__table td:nth-child(5) .s007-ellipsis,
+.inventory-supports__table td:nth-child(6) .s007-ellipsis {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.inventory-supports__table.s007-table-wrap td:nth-child(6) {
+.inventory-supports__table td:nth-child(6) {
   vertical-align: middle;
 }
 
-.inventory-supports__table.s007-table-wrap td:nth-child(8) {
+.inventory-supports__table td:nth-child(8) {
   text-align: center;
   white-space: nowrap;
 }
 
-.inventory-supports__table.s007-table-wrap tbody tr:last-child td {
+.inventory-supports__table tbody tr:last-child td {
   border-bottom: 0;
 }
 
-.inventory-supports__table.s007-table-wrap tbody tr:hover td {
+.inventory-supports__table tbody tr:hover td {
   background: var(--s007-control);
 }
 
@@ -326,7 +329,7 @@
    ACCIONES
    ===================================================== */
 
-.inventory-supports__table.s007-table-wrap td:last-child {
+.inventory-supports__table td:last-child {
   padding-left: 12px;
   padding-right: 12px;
   white-space: nowrap;

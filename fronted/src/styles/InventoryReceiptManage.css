@@ -257,6 +257,35 @@
   box-shadow: none;
 }
 
+/* Indicadores del detalle de recepción: una cuadrícula propia evita que los
+   spans heredados se distribuyan como texto y dejen huecos entre valores. */
+.s007-panel .receipt-detail-meta {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid var(--s007-border, #e2eaf1);
+  border-radius: 8px;
+  background: var(--s007-control, #f7fafc);
+}
+
+.s007-panel .receipt-detail-meta span {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+  color: var(--s007-text, #29435c);
+  font-size: 12px;
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.s007-panel .receipt-detail-meta b {
+  color: var(--s007-heading, #062b55);
+  font-weight: 600;
+}
+
 .s007-panel h1,
 .s007-panel h2,
 .s007-panel h3,
@@ -395,11 +424,21 @@
 
 .s007-panel .receipt-detail-table {
   width: 100%;
+  min-width: 1180px;
   border-collapse: separate;
   border-spacing: 0;
+  table-layout: fixed;
   font-family: inherit;
   font-size: 12px;
 }
+
+.receipt-detail-table__product { width: 28%; }
+.receipt-detail-table__lot { width: 9%; }
+.receipt-detail-table__expiry { width: 10%; }
+.receipt-detail-table__quantity { width: 8%; }
+.receipt-detail-table__invima { width: 10%; }
+.receipt-detail-table__result { width: 10%; }
+.receipt-detail-table__actions { width: 17%; }
 
 .s007-panel .receipt-detail-table th {
   position: sticky;
@@ -449,14 +488,14 @@
 
 .s007-row-actions {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
+  flex-direction: column;
+  align-items: stretch;
   gap: 6px;
-  min-width: 120px;
+  min-width: 0;
 }
 
 .s007-row-actions button {
-  width: auto;
+  width: 100%;
   min-height: 32px;
   padding: 6px 10px;
   text-align: center;
@@ -755,6 +794,19 @@ html[data-theme="dark"] .s007-receipt-page .receipt-detail-stats {
   color: var(--s007-text, #cbd5e1);
 }
 
+html[data-theme="dark"] .s007-receipt-page .receipt-detail-meta {
+  background: var(--s007-control, #284359);
+  border-color: var(--s007-border, #456278);
+}
+
+html[data-theme="dark"] .s007-receipt-page .receipt-detail-meta span {
+  color: var(--s007-text, #cbd5e1);
+}
+
+html[data-theme="dark"] .s007-receipt-page .receipt-detail-meta b {
+  color: var(--s007-heading, #f1f5f9);
+}
+
 /* =====================================================
    DISEÑO ADAPTABLE
    ===================================================== */
@@ -776,6 +828,10 @@ html[data-theme="dark"] .s007-receipt-page .receipt-detail-stats {
   }
 
   .s007-overview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .s007-panel .receipt-detail-meta {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
@@ -806,6 +862,10 @@ html[data-theme="dark"] .s007-receipt-page .receipt-detail-stats {
 
 @media (max-width: 480px) {
   .s007-overview {
+    grid-template-columns: 1fr;
+  }
+
+  .s007-panel .receipt-detail-meta {
     grid-template-columns: 1fr;
   }
 }

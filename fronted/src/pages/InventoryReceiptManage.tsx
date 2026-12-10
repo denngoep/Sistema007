@@ -1015,6 +1015,16 @@ export default function InventoryReceiptManage() {
 
                 <div className="receipt-detail-table-wrap">
                   <table className="receipt-detail-table">
+                    <colgroup>
+                      <col className="receipt-detail-table__product" />
+                      <col className="receipt-detail-table__lot" />
+                      <col className="receipt-detail-table__expiry" />
+                      <col className="receipt-detail-table__quantity" />
+                      <col className="receipt-detail-table__quantity" />
+                      <col className="receipt-detail-table__invima" />
+                      <col className="receipt-detail-table__result" />
+                      <col className="receipt-detail-table__actions" />
+                    </colgroup>
                     <thead>
                       <tr>
                         <th>Producto</th>
