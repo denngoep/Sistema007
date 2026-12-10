@@ -32,6 +32,7 @@ const medication = {
 describe('Clinical authorship and validation over HTTP (no database)', () => {
   let app: INestApplication<Server>;
   let token: string;
+
   const prisma = {
     usuario: { findUnique: jest.fn() },
     paciente: { findUnique: jest.fn() },
@@ -42,12 +43,14 @@ describe('Clinical authorship and validation over HTTP (no database)', () => {
     },
     formulacion: { create: jest.fn() },
   };
+
   const attention = {
     pacienteId: 9,
     motivoConsulta: 'Control',
     evolucion: 'Evolución',
     diagnostico: 'Diagnóstico',
   };
+
   const formula = () => ({
     atencionClinicaId: 15,
     vigenciaMeses: 1,
@@ -57,14 +60,19 @@ describe('Clinical authorship and validation over HTTP (no database)', () => {
   beforeAll(async () => {
     const module = await Test.createTestingModule({
       imports: [
-        ConfigModule.forRoot({ isGlobal: true, ignoreEnvFile: true }),
+        ConfigModule.forRoot({
+          isGlobal: true,
+          ignoreEnvFile: true,
+        }),
         ClinicalHistoryModule,
         FormulationsModule,
       ],
     })
       .overrideProvider(ConfigService)
       .useValue(
-        new ConfigService({ JWT_SECRET: randomBytes(32).toString('hex') }),
+        new ConfigService({
+          JWT_SECRET: randomBytes(32).toString('hex'),
+        }),
       )
       .overrideProvider(PrismaService)
       .useValue(prisma)
@@ -73,7 +81,9 @@ describe('Clinical authorship and validation over HTTP (no database)', () => {
       .overrideProvider(MailService)
       .useValue({})
       .compile();
+
     app = module.createNestApplication();
+
     app.useGlobalPipes(
       new ValidationPipe({
         whitelist: true,
@@ -81,7 +91,9 @@ describe('Clinical authorship and validation over HTTP (no database)', () => {
         transform: true,
       }),
     );
+
     await app.init();
+
     token = await module.get(JwtService).signAsync({
       sub: 42,
       nombre: 'Nombre desactualizado',
@@ -91,20 +103,27 @@ describe('Clinical authorship and validation over HTTP (no database)', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
+
     prisma.usuario.findUnique.mockResolvedValue({
       id: 42,
       nombre: 'Médica actual',
       rol: 'MEDICO',
       activo: true,
     });
+
     prisma.paciente.findUnique.mockResolvedValue({
       id: 9,
       activo: true,
-      historiaClinica: { id: 11, atenciones: [] },
+      historiaClinica: {
+        id: 11,
+        atenciones: [],
+      },
     });
+
     prisma.atencionClinica.findFirst.mockResolvedValue({
       numeroIngreso: '00005',
     });
+
     prisma.atencionClinica.findUnique.mockImplementation(
       (query: { where: { id?: number } }) =>
         Promise.resolve(
@@ -112,23 +131,35 @@ describe('Clinical authorship and validation over HTTP (no database)', () => {
             ? {
                 id: 15,
                 historiaClinicaId: 11,
-                historiaClinica: { paciente: { activo: true } },
+                historiaClinica: {
+                  paciente: { activo: true },
+                },
               }
             : null,
         ),
     );
+
     prisma.atencionClinica.create.mockImplementation(
       (query: { data: object }) =>
         Promise.resolve({
           ...query.data,
           id: 15,
-          profesional: { id: 42, nombre: 'Médica actual', rol: 'MEDICO' },
+          profesional: {
+            id: 42,
+            nombre: 'Médica actual',
+            rol: 'MEDICO',
+          },
         }),
     );
+
     prisma.formulacion.create.mockImplementation((query: { data: object }) =>
-      Promise.resolve({ id: 16, ...query.data }),
+      Promise.resolve({
+        id: 16,
+        ...query.data,
+      }),
     );
   });
+
   afterAll(async () => {
     await app?.close();
   });
@@ -144,6 +175,7 @@ describe('Clinical authorship and validation over HTTP (no database)', () => {
       '/clinical-history/attentions',
       attention,
     ).expect(201);
+
     expect(prisma.atencionClinica.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
@@ -152,24 +184,40 @@ describe('Clinical authorship and validation over HTTP (no database)', () => {
           numeroIngreso: '00006',
         }) as unknown,
         include: {
-          profesional: { select: { id: true, nombre: true, rol: true } },
+          profesional: {
+            select: {
+              id: true,
+              nombre: true,
+              rol: true,
+            },
+          },
         },
       }),
     );
+
     expect(
-      (response.body as { atencionClinica: { profesional: object } })
-        .atencionClinica.profesional,
-    ).toEqual({ id: 42, nombre: 'Médica actual', rol: 'MEDICO' });
+      (
+        response.body as {
+          atencionClinica: { profesional: object };
+        }
+      ).atencionClinica.profesional,
+    ).toEqual({
+      id: 42,
+      nombre: 'Médica actual',
+      rol: 'MEDICO',
+    });
   });
 
   it('continues the legacy admission sequence without rewriting existing admissions', async () => {
     prisma.atencionClinica.findFirst.mockResolvedValue({
       numeroIngreso: 'ING-2026-009',
     });
+
     const response = await post(
       '/clinical-history/attentions',
       attention,
     ).expect(201);
+
     expect((response.body as { numeroIngreso: string }).numeroIngreso).toBe(
       '00010',
     );
@@ -180,6 +228,7 @@ describe('Clinical authorship and validation over HTTP (no database)', () => {
       ...attention,
       profesionalId: 1,
     }).expect(400);
+
     expect(prisma.atencionClinica.create).not.toHaveBeenCalled();
   });
 
@@ -188,22 +237,33 @@ describe('Clinical authorship and validation over HTTP (no database)', () => {
       .post('/clinical-history/attentions')
       .send(attention)
       .expect(401);
+
     for (const user of [
       null,
       { activo: false, rol: 'MEDICO' },
       { activo: true, rol: 'ENFERMERO' },
     ]) {
       prisma.usuario.findUnique.mockResolvedValue(user);
+
       await post('/clinical-history/attentions', attention).expect(403);
     }
+
     expect(prisma.atencionClinica.create).not.toHaveBeenCalled();
   });
 
   it('rechecks professional authorization in the service', async () => {
     prisma.usuario.findUnique
-      .mockResolvedValueOnce({ activo: true, rol: 'MEDICO' })
-      .mockResolvedValueOnce({ activo: false, rol: 'MEDICO' });
+      .mockResolvedValueOnce({
+        activo: true,
+        rol: 'MEDICO',
+      })
+      .mockResolvedValueOnce({
+        activo: false,
+        rol: 'MEDICO',
+      });
+
     await post('/clinical-history/attentions', attention).expect(403);
+
     expect(prisma.atencionClinica.create).not.toHaveBeenCalled();
   });
 
@@ -214,6 +274,7 @@ describe('Clinical authorship and validation over HTTP (no database)', () => {
         ...attention,
         [field]: '   ',
       }).expect(400);
+
       expect(prisma.atencionClinica.create).not.toHaveBeenCalled();
     },
   );
@@ -222,23 +283,35 @@ describe('Clinical authorship and validation over HTTP (no database)', () => {
     'rejects inconsistent regimen with duration %s without writing',
     async (duracion) => {
       const body = formula();
+
       body.medicamentos[0].duracion = duracion;
       body.medicamentos[0].cantidad = 30;
+
       const response = await post('/formulations', body).expect(400);
+
       expect(JSON.stringify(response.body)).toContain('360');
+
       expect(prisma.formulacion.create).not.toHaveBeenCalled();
+
       expect(body.medicamentos[0].cantidad).toBe(30);
     },
   );
 
   it('preserves the total prescribed and does not multiply it by validity months', async () => {
-    const body = { ...formula(), vigenciaMeses: 6 };
+    const body = {
+      ...formula(),
+      vigenciaMeses: 6,
+    };
+
     await post('/formulations', body).expect(201);
+
     expect(prisma.formulacion.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({
           vigenciaMeses: 6,
-          medicamentos: { create: [expect.objectContaining(medication)] },
+          medicamentos: {
+            create: [expect.objectContaining(medication)],
+          },
         }) as unknown,
       }),
     );
@@ -248,8 +321,11 @@ describe('Clinical authorship and validation over HTTP (no database)', () => {
     'rejects invalid quantity %s',
     async (cantidad) => {
       const body = formula();
+
       body.medicamentos[0].cantidad = cantidad;
+
       await post('/formulations', body).expect(400);
+
       expect(prisma.formulacion.create).not.toHaveBeenCalled();
     },
   );
@@ -260,36 +336,106 @@ describe('Clinical authorship and validation over HTTP (no database)', () => {
       for (const value of [undefined, '   ']) {
         await post('/formulations', {
           ...formula(),
-          medicamentos: [{ ...medication, [field]: value }],
+          medicamentos: [
+            {
+              ...medication,
+              [field]: value,
+            },
+          ],
         }).expect(400);
       }
+
       expect(prisma.formulacion.create).not.toHaveBeenCalled();
     },
   );
 
   it('rejects empty and null detail arrays', async () => {
-    for (const medicamentos of [[], [null], null])
-      await post('/formulations', { ...formula(), medicamentos }).expect(400);
+    for (const medicamentos of [[], [null], null]) {
+      await post('/formulations', {
+        ...formula(),
+        medicamentos,
+      }).expect(400);
+    }
+
     expect(prisma.formulacion.create).not.toHaveBeenCalled();
   });
 
   it('returns a review warning instead of inventing a calculation for a variable regimen', async () => {
     const body = formula();
+
     body.medicamentos[0].frecuencia = 'según necesidad';
+
     body.medicamentos[0].cantidad = 30;
+
     const response = await post('/formulations', body).expect(201);
+
     expect(
-      (response.body as { advertenciasValidacion: string[] })
-        .advertenciasValidacion,
+      (
+        response.body as {
+          advertenciasValidacion: string[];
+        }
+      ).advertenciasValidacion,
     ).toHaveLength(1);
   });
 
   it('rejects formulations for inactive patients', async () => {
     prisma.atencionClinica.findUnique.mockResolvedValue({
       id: 15,
-      historiaClinica: { paciente: { activo: false } },
+      historiaClinica: {
+        paciente: { activo: false },
+      },
     });
+
     await post('/formulations', formula()).expect(400);
+
+    expect(prisma.formulacion.create).not.toHaveBeenCalled();
+  });
+
+  // REGRESSION: simple concentration in a solid dosage form.
+
+  it('accepts a simple solid concentration with an exact prescribed quantity', async () => {
+    const body = formula();
+
+    body.medicamentos[0] = {
+      ...medication,
+      concentracion: '500 mg',
+      formaFarmaceutica: 'Tableta',
+      dosis: '500 mg',
+      frecuencia: 'cada 12 horas',
+      duracion: '30 días',
+      cantidad: 60,
+    };
+
+    const response = await post('/formulations', body).expect(201);
+
+    expect(prisma.formulacion.create).toHaveBeenCalled();
+
+    expect(
+      (
+        response.body as {
+          advertenciasValidacion?: string[];
+        }
+      ).advertenciasValidacion ?? [],
+    ).toEqual([]);
+  });
+
+  it('rejects an incorrect quantity for a simple solid concentration without writing', async () => {
+    const body = formula();
+
+    body.medicamentos[0] = {
+      ...medication,
+      concentracion: '500 mg',
+      formaFarmaceutica: 'Tableta',
+      dosis: '500 mg',
+      frecuencia: 'cada 12 horas',
+      duracion: '30 días',
+      cantidad: 59,
+    };
+
+    const response = await post('/formulations', body).expect(400);
+
+    expect(JSON.stringify(response.body)).toContain('60 unidades');
+
     expect(prisma.formulacion.create).not.toHaveBeenCalled();
   });
 });
@@ -348,20 +494,121 @@ describe('Conservative arithmetic checks', () => {
       duracion: '5 días',
       expected: 5,
     },
-  ])('calculates explicit compatible regimens %#', ({ expected, ...fields }) => {
-    expect(calculateMedicationQuantity({ ...medication, ...fields })).toBe(
-      expected,
-    );
-  });
 
-  it.each([
-    { dosis: '500 mg' },
-    { dosis: '5 ml', formaFarmaceutica: 'Tableta' },
-    { dosis: '1 ampolla', formaFarmaceutica: 'Solución oral' },
+    // Simple solid concentrations.
+
     {
       dosis: '500 mg',
       concentracion: '500 mg',
       formaFarmaceutica: 'Tableta',
+      frecuencia: 'cada 12 horas',
+      duracion: '30 días',
+      expected: 60,
+    },
+    {
+      dosis: '500 mg',
+      concentracion: '500 mg',
+      formaFarmaceutica: 'Tableta',
+      frecuencia: 'cada 2 horas',
+      duracion: '30 días',
+      expected: 360,
+    },
+    {
+      dosis: '50 mg',
+      concentracion: '50 mg',
+      formaFarmaceutica: 'Tabletas',
+      frecuencia: 'cada 24 horas',
+      duracion: '30 días',
+      expected: 30,
+    },
+    {
+      dosis: '20 mg',
+      concentracion: '20 mg',
+      formaFarmaceutica: 'Cápsula',
+      frecuencia: 'cada 12 horas',
+      duracion: '15 días',
+      expected: 30,
+    },
+    {
+      dosis: '1000 mg',
+      concentracion: '500 mg',
+      formaFarmaceutica: 'Comprimido',
+      frecuencia: 'cada 12 horas',
+      duracion: '30 días',
+      expected: 120,
+    },
+    {
+      dosis: '500 mg',
+      concentracion: '500 mg',
+      formaFarmaceutica: 'Tabletas de liberación no modificada',
+      frecuencia: 'cada 12 horas',
+      duracion: '30 días',
+      expected: 60,
+    },
+
+    // Decimal regression.
+
+    {
+      dosis: '2.5 mg',
+      concentracion: '5 mg',
+      formaFarmaceutica: 'Tableta',
+      frecuencia: 'cada 12 horas',
+      duracion: '30 días',
+      expected: 30,
+    },
+    {
+      dosis: '5 mg',
+      concentracion: '2.5 mg',
+      formaFarmaceutica: 'Tableta',
+      frecuencia: 'cada 24 horas',
+      duracion: '30 días',
+      expected: 60,
+    },
+    {
+      dosis: '2,5 mg',
+      concentracion: '5 mg',
+      formaFarmaceutica: 'Tableta',
+      frecuencia: 'cada 12 horas',
+      duracion: '30 días',
+      expected: 30,
+    },
+    {
+      dosis: '0.5 g',
+      concentracion: '250 mg/1 tableta',
+      formaFarmaceutica: 'Tableta',
+      frecuencia: 'cada 8 horas',
+      duracion: '5 días',
+      expected: 30,
+    },
+  ])(
+    'calculates explicit compatible regimens %#',
+    ({ expected, ...fields }) => {
+      expect(
+        calculateMedicationQuantity({
+          ...medication,
+          ...fields,
+        }),
+      ).toBe(expected);
+    },
+  );
+
+  it.each([
+    {
+      dosis: '500 mg',
+      concentracion: '',
+    },
+    {
+      dosis: '5 ml',
+      formaFarmaceutica: 'Tableta',
+    },
+    {
+      dosis: '1 ampolla',
+      formaFarmaceutica: 'Solución oral',
+    },
+    {
+      dosis: '500 mg',
+      concentracion: '500 mg',
+      formaFarmaceutica: 'Solución oral',
     },
     {
       dosis: '500 mg',
@@ -379,10 +626,60 @@ describe('Conservative arithmetic checks', () => {
       duracion: '1 día',
       formaFarmaceutica: 'Tableta',
     },
-    { frecuencia: 'cada 5 horas' },
-    { observaciones: 'Según necesidad' },
+    {
+      frecuencia: 'cada 5 horas',
+    },
+    {
+      observaciones: 'Según necesidad',
+    },
+
+    // Ambiguous concentrations remain manual.
+
+    {
+      dosis: '500 mg',
+      concentracion: '500 mg',
+      formaFarmaceutica: '',
+    },
+    {
+      dosis: '500 mg',
+      concentracion: '500 mg',
+      formaFarmaceutica: 'Suspensión oral',
+    },
+    {
+      dosis: '500 mg',
+      concentracion: '500 mg',
+      formaFarmaceutica: 'Solución inyectable',
+    },
+    {
+      dosis: '500 mg',
+      concentracion: '500 mg + 50 mg',
+      formaFarmaceutica: 'Tableta',
+    },
+    {
+      dosis: '500 mg',
+      concentracion: '0 mg',
+      formaFarmaceutica: 'Tableta',
+    },
+    {
+      dosis: '500 mg',
+      concentracion: '500 mg',
+      formaFarmaceutica: 'Tableta',
+      duracion: '0 días',
+    },
+    {
+      dosis: '2.5 mg',
+      concentracion: '5 mg',
+      formaFarmaceutica: 'Tableta',
+      frecuencia: 'cada 24 horas',
+      duracion: '1 día',
+    },
   ])('does not calculate ambiguous or incompatible regimens %#', (fields) => {
-    expect(calculateMedicationQuantity({ ...medication, ...fields })).toBeUndefined();
+    expect(
+      calculateMedicationQuantity({
+        ...medication,
+        ...fields,
+      }),
+    ).toBeUndefined();
   });
 
   it('rejects a mismatched quantity converted from an unequivocal concentration', () => {
@@ -395,11 +692,49 @@ describe('Conservative arithmetic checks', () => {
       duracion: '10 días',
       cantidad: 29,
     };
+
     expect(validateMedication(input).errors.join(' ')).toContain('30 unidades');
-    expect(validateMedication({ ...input, cantidad: 30 })).toEqual({
+
+    expect(
+      validateMedication({
+        ...input,
+        cantidad: 30,
+      }),
+    ).toEqual({
       errors: [],
       warnings: [],
     });
+  });
+
+  it('validates the exact quantity for a simple solid concentration', () => {
+    const input = {
+      ...medication,
+      dosis: '500 mg',
+      concentracion: '500 mg',
+      formaFarmaceutica: 'Tableta',
+      frecuencia: 'cada 12 horas',
+      duracion: '30 días',
+      cantidad: 60,
+    };
+
+    expect(validateMedication(input)).toEqual({
+      errors: [],
+      warnings: [],
+    });
+
+    expect(
+      validateMedication({
+        ...input,
+        cantidad: 59,
+      }).errors.join(' '),
+    ).toContain('60 unidades');
+
+    expect(
+      validateMedication({
+        ...input,
+        cantidad: 61,
+      }).errors.join(' '),
+    ).toContain('60 unidades');
   });
 
   it.each(['30', '30 días', ' 30 '])(
@@ -413,17 +748,32 @@ describe('Conservative arithmetic checks', () => {
         cantidad: 30,
         observaciones: '',
       });
+
       const result = validateMedication(input, '');
+
       expect(result.errors[0]).toMatch(/360 unidades.*30/);
+
       expect(result.warnings).toEqual([]);
+
       expect(input.duracion).toBe(duracion);
+
       expect(input.cantidad).toBe(30);
-      expect(validateMedication({ ...input, cantidad: 360 }, '')).toEqual({
+
+      expect(
+        validateMedication(
+          {
+            ...input,
+            cantidad: 360,
+          },
+          '',
+        ),
+      ).toEqual({
         errors: [],
         warnings: [],
       });
     },
   );
+
   it.each([
     {
       dosis: '2 cápsulas',
@@ -437,14 +787,39 @@ describe('Conservative arithmetic checks', () => {
       duracion: '30 días',
       cantidad: 30,
     },
+    {
+      dosis: '500 mg',
+      concentracion: '500 mg',
+      formaFarmaceutica: 'Tableta',
+      frecuencia: 'cada 12 horas',
+      duracion: '30 días',
+      cantidad: 60,
+    },
+    {
+      dosis: '2.5 mg',
+      concentracion: '5 mg',
+      formaFarmaceutica: 'Tableta',
+      frecuencia: 'cada 12 horas',
+      duracion: '30 días',
+      cantidad: 30,
+    },
   ])('accepts an unambiguous matching regimen %#', (fields) => {
-    expect(validateMedication({ ...medication, ...fields })).toEqual({
+    expect(
+      validateMedication({
+        ...medication,
+        ...fields,
+      }),
+    ).toEqual({
       errors: [],
       warnings: [],
     });
   });
+
   it.each([
-    { dosis: '500 mg' },
+    {
+      dosis: '500 mg',
+      concentracion: '',
+    },
     { dosis: '5 ml' },
     { frecuencia: 'cada 5 horas' },
     { frecuencia: 'cada 48 horas' },
@@ -457,23 +832,44 @@ describe('Conservative arithmetic checks', () => {
     { duracion: 'indefinido' },
     { dosis: '1/2 tableta' },
     { observaciones: 'Si presenta dolor' },
+    {
+      dosis: '500 mg',
+      concentracion: '500 mg',
+      formaFarmaceutica: 'Solución oral',
+    },
+    {
+      dosis: '500 mg',
+      concentracion: '500 mg + 50 mg',
+      formaFarmaceutica: 'Tableta',
+    },
   ])(
     'does not guess unsupported or conditional units/schedules %#',
     (fields) => {
-      const result = validateMedication({ ...medication, ...fields });
+      const result = validateMedication({
+        ...medication,
+        ...fields,
+      });
+
       expect(result.errors).toEqual([]);
+
       expect(result.warnings).toHaveLength(1);
     },
   );
+
   it.each([
     { dosis: '0 tabletas' },
     { frecuencia: 'cada 0 horas' },
     { duracion: '-1 días' },
+    { duracion: '0 días' },
   ])('rejects non-positive interpretable parameters %#', (fields) => {
     expect(
-      validateMedication({ ...medication, ...fields }).errors.length,
+      validateMedication({
+        ...medication,
+        ...fields,
+      }).errors.length,
     ).toBeGreaterThan(0);
   });
+
   it('does not mutate input or infer duration from validity', () => {
     const original = Object.freeze({
       ...medication,
@@ -481,7 +877,9 @@ describe('Conservative arithmetic checks', () => {
       duracion: undefined,
       vigenciaMeses: 1,
     });
+
     expect(validateMedication(original).errors.join(' ')).toContain('duración');
+
     expect(original.cantidad).toBe(30);
   });
 });
